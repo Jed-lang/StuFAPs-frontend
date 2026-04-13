@@ -712,7 +712,7 @@ export default function StudentsIndex() {
   }
 
   // StuFAPs-editable fields (not accounting/cashier — those are read-only for StuFAPs)
-  const STUFAPS_EDITABLE_FIELDS = ['nta', 'fund_source', 'voucher_tracking_no', 'mode_of_payment', 'atm_account_no', 'date_process', 'status', 'remarks']
+  const STUFAPS_EDITABLE_FIELDS = ['sub_aro', 'nta', 'fund_source', 'voucher_tracking_no', 'mode_of_payment', 'atm_account_no', 'date_process', 'status', 'remarks']
 
   // Start editing a row: snapshot current values
   const startEditingRow = (disbRecord) => {
@@ -889,7 +889,7 @@ export default function StudentsIndex() {
         render: v => <span style={{ fontSize: 12, fontWeight: 600, color: v ? '#16a34a' : '#bfbfbf' }}>{fmtCurrency(v)}</span>,
       },
       {
-        title: 'Payment',
+        title: 'Payment Status',
         key: 'paymentStatus',
         width: 90,
         align: 'center',
@@ -897,6 +897,13 @@ export default function StudentsIndex() {
           const paid = r.lddap_no && r.lddap_no.trim()
           return <Tag color={paid ? 'green' : 'orange'} style={{ fontSize: 11, margin: 0 }}>{paid ? 'Paid' : 'Unpaid'}</Tag>
         },
+      },
+      {
+        title: 'SUB-ARO',
+        dataIndex: 'sub_aro',
+        width: 150,
+        ellipsis: true,
+        render: (v, r) => renderField('sub_aro', r),
       },
       {
         title: 'NTA',
@@ -971,12 +978,6 @@ export default function StudentsIndex() {
         dataIndex: 'disbursement_date',
         width: 145,
         render: v => <span style={{ fontSize: 12, color: '#8c8c8c' }}>{v || '—'}</span>,
-      },
-      {
-        title: 'Status',
-        dataIndex: 'status',
-        width: 110,
-        render: (v, r) => renderField('status', r),
       },
       {
         title: 'Remarks',
