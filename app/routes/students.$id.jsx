@@ -675,7 +675,7 @@ export default function StudentDetails() {
   }
 
   // StuFAPs-owned disbursement fields that should be complete
-  const STUFAPS_REQUIRED_DISB_FIELDS = ['nta', 'fund_source', 'voucher_tracking_no', 'mode_of_payment', 'atm_account_no', 'date_process']
+  const STUFAPS_REQUIRED_DISB_FIELDS = ['sub_aro', 'nta', 'fund_source', 'voucher_tracking_no', 'mode_of_payment', 'atm_account_no', 'date_process']
 
   const getDisbMissingCount = (record) => {
     return STUFAPS_REQUIRED_DISB_FIELDS.filter(f => !record[f] || record[f] === '').length
@@ -707,6 +707,7 @@ export default function StudentDetails() {
             <div style={{ width: 3, height: 14, background: '#1677ff', borderRadius: 2 }} />
             <Text strong style={{ fontSize: 12, color: '#1677ff', textTransform: 'uppercase', letterSpacing: 0.5 }}>StuFAPs</Text>
           </div>
+          <DetailItem label="SUB-ARO" value={record.sub_aro} warn />
           <DetailItem label="NTA" value={record.nta} warn />
           <DetailItem label="Fund Source" value={record.fund_source} warn />
           <DetailItem label="Voucher Tracking No." value={record.voucher_tracking_no} warn />
@@ -1323,6 +1324,11 @@ export default function StudentDetails() {
                     <Select.Option value="V">V</Select.Option>
                     <Select.Option value="VI">VI</Select.Option>
                   </Select>
+                </Form.Item>
+              </Col>
+              <Col span={8}>
+                <Form.Item name="sub_aro" label="SUB-ARO">
+                  <Input />
                 </Form.Item>
               </Col>
               <Col span={8}>
