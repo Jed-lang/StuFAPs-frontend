@@ -938,8 +938,6 @@ export default function SUB_ARO_NTA() {
                                         const carryoverUndisbursedCount = item.carryover_undisbursed_count ? parseInt(item.carryover_undisbursed_count) : undisbursedCount
                                         const disbursementPercent = actualObligation > 0 ? ((disbursed / actualObligation) * 100).toFixed(2) : '0.00'
                                         const grantedPercent = grantees > 0 ? ((granted / grantees) * 100).toFixed(2) : '0.00'
-                                        const assignedNtasCount = getSubAroAssignedNtas(item.sub_aro_id).length
-                                        const hasCarryover = (assignedNtasCount >= 2) && (carryoverBalance > 0 || carryoverUndisbursedCount > 0)
                                         return (
                                           <div key={idx} style={{ paddingBottom: idx < f.assignments.length - 1 ? 0 : 0, borderBottom: idx < f.assignments.length - 1 ? '1px solid #E5E7EB' : 'none' }}>
                                             {/* Header with SUB-ARO name and scholarship program */}
@@ -1016,33 +1014,6 @@ export default function SUB_ARO_NTA() {
                                                 </div>
                                               </div>
                                             </div>
-
-                                            {/* Carryover Section */}
-                                            {hasCarryover && (
-                                              <div style={{ padding: '12px 16px', background: '#FFFBEB', borderTop: '1px solid #E5E7EB', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                                                <Text strong style={{ fontSize: 10, color: '#B45309', textTransform: 'uppercase' }}>⚠ CARRYOVER BALANCE FROM PREVIOUS ALLOCATION</Text>
-                                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16 }}>
-                                                  <div style={{ borderRight: '1px solid #FEF3C7', paddingRight: 12 }}>
-                                                    <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 4, fontWeight: 600, color: '#92400E' }}>Balance Amount</Text>
-                                                    <Text strong style={{ fontSize: 12, color: '#B45309' }}>
-                                                      ₱{carryoverBalance.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                                    </Text>
-                                                  </div>
-                                                  <div style={{ borderRight: '1px solid #FEF3C7', paddingRight: 12 }}>
-                                                    <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 4, fontWeight: 600, color: '#92400E' }}>Undisbursed</Text>
-                                                    <Text strong style={{ fontSize: 12, color: '#B45309' }}>
-                                                      {carryoverUndisbursedCount}
-                                                    </Text>
-                                                  </div>
-                                                  <div>
-                                                    <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 4, fontWeight: 600, color: '#92400E' }}>Status</Text>
-                                                    <Text strong style={{ fontSize: 12, color: parseFloat(disbursementPercent) === 100 ? '#059669' : '#B45309' }}>
-                                                      {parseFloat(disbursementPercent) === 100 ? 'Completed' : 'In Progress'}
-                                                    </Text>
-                                                  </div>
-                                                </div>
-                                              </div>
-                                            )}
 
                                             {/* SubAro/NTA Gateway History */}
                                             {(() => {
