@@ -44,7 +44,7 @@ export default function Voucher() {
   const [years, setYears] = useState([])
   const [program, setProgram] = useState('')
   const [schoolYear, setSchoolYear] = useState('')
-  const [semester, setSemester] = useState('First')
+  const [semester, setSemester] = useState('')
   const [customAmount, setCustomAmount] = useState(null)
 
   const [availableStudents, setAvailableStudents] = useState([])
@@ -109,7 +109,6 @@ export default function Voucher() {
       const res = await fetch(`${API_BASE}/voucher/programs`)
       const data = await res.json()
       setPrograms(data)
-      if (data.length > 0) setProgram(data[0])
     } catch { message.error('Failed to load programs') }
   }
 
@@ -118,7 +117,6 @@ export default function Voucher() {
       const res = await fetch(`${API_BASE}/voucher/years`)
       const data = await res.json()
       setYears(data)
-      if (data.length > 0) setSchoolYear(data[0])
     } catch { message.error('Failed to load years') }
   }
 
@@ -341,6 +339,10 @@ export default function Voucher() {
       title: 'Clear All',
       content: 'Are you sure you want to clear all configurations and selected students?',
       onOk: () => {
+        setProgram('')
+        setSchoolYear('')
+        setSemester('')
+        setCustomAmount(null)
         setSelectedStudents([])
         setStudentSearch('')
         setStudentOptions([])
@@ -658,15 +660,15 @@ export default function Voucher() {
         <div style={{ display: 'flex', gap: 16, alignItems: 'flex-end', flexWrap: 'wrap' }}>
           <div style={{ flex: '1 1 200px' }}>
             <Text type="secondary" style={{ display: 'block', fontSize: 13, marginBottom: 4 }}>Program</Text>
-            <Select style={{ width: '100%' }} size="large" showSearch value={program} onChange={(v) => handleConfigChange(setProgram, v)} options={programs.map(p => ({ value: p, label: p }))} />
+            <Select style={{ width: '100%' }} size="large" showSearch placeholder="Select a program" value={program} onChange={(v) => handleConfigChange(setProgram, v)} options={programs.map(p => ({ value: p, label: p }))} />
           </div>
           <div style={{ flex: '0 1 160px' }}>
             <Text type="secondary" style={{ display: 'block', fontSize: 13, marginBottom: 4 }}>Semester</Text>
-            <Select style={{ width: '100%' }} size="large" value={semester} onChange={(v) => handleConfigChange(setSemester, v)} options={[{ value: 'First', label: '1st Sem' }, { value: 'Second', label: '2nd Sem' }]} />
+            <Select style={{ width: '100%' }} size="large" placeholder="Select semester" value={semester} onChange={(v) => handleConfigChange(setSemester, v)} options={[{ value: 'First', label: '1st Sem' }, { value: 'Second', label: '2nd Sem' }]} />
           </div>
           <div style={{ flex: '0 1 160px' }}>
             <Text type="secondary" style={{ display: 'block', fontSize: 13, marginBottom: 4 }}>Academic Year</Text>
-            <Select style={{ width: '100%' }} size="large" value={schoolYear} onChange={(v) => handleConfigChange(setSchoolYear, v)} options={years.map(y => ({ value: y, label: `AY ${y}` }))} />
+            <Select style={{ width: '100%' }} size="large" placeholder="Select academic year" value={schoolYear} onChange={(v) => handleConfigChange(setSchoolYear, v)} options={years.map(y => ({ value: y, label: `AY ${y}` }))} />
           </div>
           <div style={{ flex: '0 1 160px' }}>
             <Text type="secondary" style={{ display: 'block', fontSize: 13, marginBottom: 4 }}>Per Student (₱)</Text>
@@ -779,6 +781,54 @@ export default function Voucher() {
         </div>
 
       </div>
+
+      {/* ─── TEST: Preview All Blade Sheets (comment out when done) ─── */}
+      <AllSheetsPreview />
+
     </div>
+  )
+}
+
+/* ─── TEST COMPONENT: Preview all blade templates in one PDF ─── */
+function AllSheetsPreview() {
+  const [loading, setLoading] = useState(false)
+  const [url, setUrl] = useState('')
+
+  const loadPreview = async () => {
+    setLoading(true)
+    try {
+      const res = await fetch(`${API_BASE}/voucher/preview-all-sheets`)
+      if (!res.ok) throw new Error('Failed')
+      const blob = await res.blob()
+      setUrl(prev => { if (prev) URL.revokeObjectURL(prev); return URL.createObjectURL(blob) })
+    } catch { message.error('Failed to load sheets preview') }
+    setLoading(false)
+  }
+
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url) }, [])
+
+  return (
+    <Card style={{ margin: 24 }} styles={{ body: { padding: 16 } }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+        <Title level={5} style={{ margin: 0 }}>All Blade Templates Preview (Testing)</Title>
+        <Button onClick={loadPreview} loading={loading} icon={<EyeOutlined />}>
+          {url ? 'Reload' : 'Load All Sheets'}
+        </Button>
+      </div>
+      <Text type="secondary" style={{ display: 'block', marginBottom: 12, fontSize: 12 }}>
+        Each page is labeled with its .blade.php filename — TRACKING, ROUTING_SLIP, CHECKLIST_*, DV_*, ORS_*, Payroll
+      </Text>
+      {url ? (
+        <iframe
+          title="All Sheets Preview"
+          src={url + '#toolbar=0&navpanes=0'}
+          style={{ width: '100%', height: '80vh', border: '1px solid #e8e8e8', borderRadius: 8 }}
+        />
+      ) : (
+        <div style={{ height: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#fafafa', border: '2px dashed #d9d9d9', borderRadius: 8 }}>
+          <Text type="secondary">Click "Load All Sheets" to preview all blade templates</Text>
+        </div>
+      )}
+    </Card>
   )
 }
