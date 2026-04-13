@@ -1,6 +1,6 @@
 import { useParams } from 'react-router-dom'
 import { useEffect, useState, useMemo } from 'react'
-import { Typography, Spin, Table, Card, Button, Row, Col, Tag, Space, Popconfirm, message, Input, Select, DatePicker, Modal, Form } from 'antd'
+import { Typography, Spin, Table, Card, Button, Row, Col, Tag, Space, Popconfirm, message, Input, Select, DatePicker, Modal, Form, Tooltip } from 'antd'
 import { PlusOutlined, ArrowLeftOutlined, EditOutlined, DeleteOutlined, EyeOutlined, WarningOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import { API_BASE } from '../lib/config'
@@ -10,6 +10,72 @@ import { useReferenceData } from '../lib/useReferenceData'
 import { useRealtime } from '../lib/useRealtime'
 
 const { Title, Text } = Typography
+
+// Check consistency of AY, semester, and year level across disbursements.
+// Returns a Map<id, { ay?: string, semester?: string, yearLevel?: string }>
+const YEAR_LEVELS_ORDER = ['I', 'II', 'III', 'IV', 'V', 'VI']
+const checkDisbursementConsistency = (disbursements) => {
+  const warnings = new Map()
+  if (!disbursements || disbursements.length < 2) return warnings
+
+  const parseAyStart = (ay) => {
+    const m = String(ay || '').match(/^(\d{4})-(\d{4})$/)
+    return m ? Number(m[1]) : null
+  }
+  const semOrder = (s) => {
+    const v = String(s || '').toLowerCase()
+    if (v.includes('first') || v === '1') return 1
+    if (v.includes('second') || v === '2') return 2
+    return 0
+  }
+  const ylIndex = (yl) => YEAR_LEVELS_ORDER.indexOf(yl)
+
+  const sorted = [...disbursements]
+    .filter(d => d.academic_year)
+    .sort((a, b) => {
+      const ayA = parseAyStart(a.academic_year) ?? 0
+      const ayB = parseAyStart(b.academic_year) ?? 0
+      if (ayA !== ayB) return ayA - ayB
+      return semOrder(a.semester) - semOrder(b.semester)
+    })
+
+  for (let i = 1; i < sorted.length; i++) {
+    const prev = sorted[i - 1]
+    const curr = sorted[i]
+    const w = {}
+
+    const prevAy = parseAyStart(prev.academic_year)
+    const currAy = parseAyStart(curr.academic_year)
+    if (prevAy !== null && currAy !== null) {
+      const ayDiff = currAy - prevAy
+      if (ayDiff < 0) w.ay = 'AY goes backward'
+      else if (ayDiff > 1) w.ay = `AY skipped ${ayDiff - 1} year(s)`
+    }
+
+    const prevSem = semOrder(prev.semester)
+    const currSem = semOrder(curr.semester)
+    if (prevAy !== null && currAy !== null && prevAy === currAy && prevSem > 0 && currSem > 0) {
+      if (currSem <= prevSem) {
+        w.semester = currSem === prevSem ? 'Duplicate semester in same AY' : 'Semester order reversed'
+      }
+    }
+
+    const prevYl = ylIndex(prev.curriculum_year_level)
+    const currYl = ylIndex(curr.curriculum_year_level)
+    if (prevYl >= 0 && currYl >= 0) {
+      const ylDiff = currYl - prevYl
+      if (ylDiff < 0) w.yearLevel = 'Year level decreased'
+      else if (ylDiff > 1) w.yearLevel = `Year level skipped (${prev.curriculum_year_level} → ${curr.curriculum_year_level})`
+      if (prevAy !== null && currAy !== null && prevAy === currAy && prevYl !== currYl) {
+        w.yearLevel = 'Year level changed within same AY'
+      }
+    }
+
+    if (Object.keys(w).length > 0) warnings.set(curr.id, w)
+  }
+
+  return warnings
+}
 
 // API utility functions
 const api = {
@@ -739,16 +805,32 @@ export default function StudentDetails() {
     </div>
   )
 
+  const consistencyWarnings = checkDisbursementConsistency(student?.disbursements || [])
+
+  const warnIcon = (msg) => (
+    <Tooltip title={msg}>
+      <WarningOutlined style={{ color: '#faad14', fontSize: 13, marginLeft: 4 }} />
+    </Tooltip>
+  )
+
   const disbursementColumns = [
     {
       title: 'Academic Year',
       dataIndex: 'academic_year',
       key: 'academic_year',
+      render: (v, r) => {
+        const w = consistencyWarnings.get(r.id)
+        return <span style={{ display: 'inline-flex', alignItems: 'center' }}>{v || '—'}{w?.ay && warnIcon(w.ay)}</span>
+      },
     },
     {
       title: 'Semester',
       dataIndex: 'semester',
       key: 'semester',
+      render: (v, r) => {
+        const w = consistencyWarnings.get(r.id)
+        return <span style={{ display: 'inline-flex', alignItems: 'center' }}>{v || '—'}{w?.semester && warnIcon(w.semester)}</span>
+      },
     },
     {
       title: 'Year Level',
@@ -756,6 +838,10 @@ export default function StudentDetails() {
       key: 'curriculum_year_level',
       width: 100,
       align: 'center',
+      render: (v, r) => {
+        const w = consistencyWarnings.get(r.id)
+        return <span style={{ display: 'inline-flex', alignItems: 'center' }}>{v || '—'}{w?.yearLevel && warnIcon(w.yearLevel)}</span>
+      },
     },
     {
       title: 'Status',
@@ -1303,18 +1389,18 @@ export default function StudentDetails() {
                   dependencies={['academic_year']}
                   rules={[
                     { required: true, message: 'Please select year level' },
-                    ({ getFieldValue }) => ({
-                      validator: (_, value) => {
-                        if (!value) return Promise.resolve()
-                        const ay = getFieldValue('academic_year')
-                        const expected = inferYearLevel(ay, student?.disbursements)
-                        if (expected && value !== expected) {
-                          return Promise.reject(`Expected ${expected} based on existing records`)
-                        }
-                        return Promise.resolve()
-                      },
-                    }),
                   ]}
+                  extra={(() => {
+                    const form = disbursementForm
+                    const value = form.getFieldValue('curriculum_year_level')
+                    const ay = form.getFieldValue('academic_year')
+                    if (!value || !ay) return null
+                    const expected = inferYearLevel(ay, student?.disbursements)
+                    if (expected && value !== expected) {
+                      return <span style={{ color: '#faad14', fontSize: 12 }}><WarningOutlined /> Expected {expected} based on existing records</span>
+                    }
+                    return null
+                  })()}
                 >
                   <Select placeholder="Select year level">
                     <Select.Option value="I">I</Select.Option>
