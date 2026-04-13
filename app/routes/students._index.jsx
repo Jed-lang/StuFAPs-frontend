@@ -23,6 +23,7 @@ const useDebounce = (value, delay) => {
 
 // Shared schema copied from students.bulk for consistent Excel structure
 const SEM_FIELDS = [
+  { key: 'subAro', label: 'SUB-ARO' },
   { key: 'nta', label: 'NTA' },
   { key: 'fundSource', label: 'FUND SOURCE' },
   { key: 'voucherTrackingNo', label: 'VOUCHER TRACKING NO.' },
@@ -232,6 +233,7 @@ const STUDENT_TO_EXPORT = {
 }
 
 const DISB_FIELD_MAP = {
+  subAro: 'sub_aro',
   nta: 'nta',
   fundSource: 'fund_source',
   voucherTrackingNo: 'voucher_tracking_no',

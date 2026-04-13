@@ -12,6 +12,7 @@ const { Title, Text } = Typography
 
 // Semester detail fields (shared for First/Second)
 const SEM_FIELDS = [
+  { key: 'subAro', label: 'SUB-ARO', width: 150 },
   { key: 'nta', label: 'NTA', width: 150 },
   { key: 'fundSource', label: 'FUND SOURCE', width: 180 },
   { key: 'voucherTrackingNo', label: 'VOUCHER TRACKING NO.', width: 200 },
@@ -505,6 +506,7 @@ const convertDisbursementsToBackend = (rows = [], academicYears = [], studentSeq
     if (!Array.isArray(studentSeqByIndex) || studentSeqByIndex.length === 0) return []
 
     const semFieldMap = {
+      subAro: 'sub_aro',
       nta: 'nta',
       fundSource: 'fund_source',
       voucherTrackingNo: 'voucher_tracking_no',

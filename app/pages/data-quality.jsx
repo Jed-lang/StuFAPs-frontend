@@ -59,6 +59,7 @@ const fieldLabels = {
   learner_reference_number: 'LRN',
   basis_cmo: 'Basis (CMO)',
   // Disbursement (StuFAPs) fields
+  sub_aro: 'SUB-ARO',
   nta: 'NTA',
   fund_source: 'Fund Source',
   voucher_tracking_no: 'Voucher Tracking No.',
