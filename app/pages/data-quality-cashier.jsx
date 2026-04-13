@@ -35,38 +35,6 @@ const EditableInput = memo(function EditableInput({ value, onChange, placeholder
   )
 })
 
-// ── Debounced number input — syncs on blur ──
-const EditableNumber = memo(function EditableNumber({ value, onChange, placeholder }) {
-  const [local, setLocal] = useState(value ?? '')
-  const valueRef = useRef(value)
-
-  useEffect(() => {
-    valueRef.current = value
-    setLocal(value ?? '')
-  }, [value])
-
-  const commit = () => {
-    const num = local === '' || local === null ? null : Number(local)
-    if (num !== (valueRef.current ?? null)) onChange(num)
-  }
-
-  return (
-    <InputNumber
-      size="small"
-      value={local}
-      placeholder={placeholder}
-      onChange={(v) => setLocal(v)}
-      onBlur={commit}
-      onPressEnter={commit}
-      style={{ width: '100%', fontSize: 13 }}
-      min={0}
-      controls={false}
-      formatter={(v) => v ? `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : ''}
-      parser={(v) => v.replace(/,/g, '')}
-    />
-  )
-})
-
 // ── DatePicker wrapper — commits immediately ──
 const EditableDatePicker = memo(function EditableDatePicker({ value, onChange }) {
   return (
@@ -110,7 +78,6 @@ export default function DataQualityCashier({ readOnly = false }) {
   const [pagination, setPagination] = useState({ current: 1, pageSize: 10, total: 0 })
   const [hasQueried, setHasQueried] = useState(false)
   const [selectedRowKeys, setSelectedRowKeys] = useState([])
-  const [bulkAmount, setBulkAmount] = useState(null)
   const [bulkLddap, setBulkLddap] = useState('')
   const [bulkDate, setBulkDate] = useState(null)
   const [undoStack, setUndoStack] = useState([])
@@ -121,6 +88,7 @@ export default function DataQualityCashier({ readOnly = false }) {
   const [academicYear, setAcademicYear] = useState(null)
   const [semester, setSemester] = useState(null)
   const [scholarshipProgram, setScholarshipProgram] = useState(null)
+  const [voucherNo, setVoucherNo] = useState('')
 
   const filtersReady = academicYear && semester && scholarshipProgram
 
@@ -160,6 +128,7 @@ export default function DataQualityCashier({ readOnly = false }) {
         scholarship_program: scholarshipProgram,
       })
       if (searchRef.current) params.append('search', searchRef.current)
+      if (voucherNo) params.append('voucher_no', voucherNo)
 
       const res = await fetch(`${API_BASE}/disbursements/cashier?${params}`)
       if (!res.ok) throw new Error('Failed to fetch')
@@ -173,7 +142,7 @@ export default function DataQualityCashier({ readOnly = false }) {
     } finally {
       if (!silent) setLoading(false)
     }
-  }, [showMissingOnly, pagination.pageSize, academicYear, semester, scholarshipProgram])
+  }, [showMissingOnly, pagination.pageSize, academicYear, semester, scholarshipProgram, voucherNo])
 
   // Auto-fetch when all 3 required filters are set
   useEffect(() => {
@@ -185,7 +154,7 @@ export default function DataQualityCashier({ readOnly = false }) {
       setHasQueried(false)
       setPagination(prev => ({ ...prev, current: 1, total: 0 }))
     }
-  }, [academicYear, semester, scholarshipProgram, showMissingOnly])
+  }, [academicYear, semester, scholarshipProgram, showMissingOnly, voucherNo])
 
   useRealtime(['Disbursement', 'Student'], (silent) => { if (filtersReady) fetchData(undefined, undefined, silent) })
 
@@ -262,7 +231,6 @@ export default function DataQualityCashier({ readOnly = false }) {
     setScholarshipProgram(null)
     setShowMissingOnly(true)
     setSelectedRowKeys([])
-    setBulkAmount(null)
     setBulkLddap('')
     setBulkDate(null)
     setData([])
@@ -272,7 +240,7 @@ export default function DataQualityCashier({ readOnly = false }) {
 
   const handleApplyBulk = useCallback(() => {
     if (selectedRowKeys.length === 0) return message.info('Select at least one row')
-    if (bulkAmount === null && !bulkLddap && !bulkDate) return message.info('Enter at least one value to apply')
+    if (!bulkLddap && !bulkDate) return message.info('Enter at least one value to apply')
 
     // Save current state for undo
     setUndoStack(prev => [...prev, editedRef.current])
@@ -282,7 +250,6 @@ export default function DataQualityCashier({ readOnly = false }) {
       selectedRowKeys.forEach(id => {
         const existing = next[id] || {}
         const updates = { ...existing }
-        if (bulkAmount !== null) updates.amount = bulkAmount
         if (bulkLddap) updates.lddap_no = bulkLddap
         if (bulkDate) updates.disbursement_date = formatForApi(bulkDate)
         else if (bulkLddap && autoFillDateRef.current) {
@@ -297,11 +264,10 @@ export default function DataQualityCashier({ readOnly = false }) {
     })
 
     const parts = []
-    if (bulkAmount !== null) parts.push('amount')
     if (bulkLddap) parts.push('LDDAP no.')
     if (bulkDate) parts.push('date')
     message.success(`Applied ${parts.join(' & ')} to ${selectedRowKeys.length} record${selectedRowKeys.length !== 1 ? 's' : ''}`)
-  }, [bulkAmount, bulkLddap, bulkDate, selectedRowKeys])
+  }, [bulkLddap, bulkDate, selectedRowKeys])
 
   const handleUndo = useCallback(() => {
     setUndoStack(prev => {
@@ -360,15 +326,9 @@ export default function DataQualityCashier({ readOnly = false }) {
       title: 'Amount',
       key: 'amount',
       width: 150,
-      render: (_, record) => readOnly
-        ? <Text style={{ fontSize: 13 }}>{record.amount != null ? `₱${Number(record.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}` : '—'}</Text>
-        : (
-          <EditableNumber
-            value={record.amount}
-            placeholder="0.00"
-            onChange={(val) => handleFieldChange(record.id, 'amount', val)}
-          />
-        ),
+      render: (_, record) => (
+        <Text style={{ fontSize: 13 }}>{record.amount != null ? `₱${Number(record.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}` : '—'}</Text>
+      ),
     },
     {
       title: 'LDDAP No.',
@@ -481,6 +441,15 @@ export default function DataQualityCashier({ readOnly = false }) {
             options={filterOptions.scholarship_programs.map(v => ({ label: v, value: v }))}
           />
 
+          <Input
+            placeholder="Voucher No."
+            value={voucherNo}
+            onChange={(e) => setVoucherNo(e.target.value)}
+            onPressEnter={() => fetchData(1)}
+            style={{ width: 180 }}
+            allowClear
+          />
+
           <Divider type="vertical" style={{ height: 28 }} />
 
           <SearchInput onSearch={handleSearch} disabled={!filtersReady} />
@@ -544,17 +513,6 @@ export default function DataQualityCashier({ readOnly = false }) {
           <EditOutlined style={{ color: '#d48806', fontSize: 14 }} />
           <Text strong style={{ fontSize: 13, color: '#d48806' }}>{selectedRowKeys.length} selected</Text>
           <Divider type="vertical" style={{ height: 20 }} />
-          <InputNumber
-            size="small"
-            placeholder="Amount"
-            value={bulkAmount}
-            onChange={(v) => setBulkAmount(v)}
-            min={0}
-            controls={false}
-            style={{ width: 130 }}
-            formatter={(v) => v ? `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : ''}
-            parser={(v) => v.replace(/,/g, '')}
-          />
           <Input
             size="small"
             placeholder="LDDAP No."
@@ -574,7 +532,7 @@ export default function DataQualityCashier({ readOnly = false }) {
             size="small"
             type="primary"
             onClick={handleApplyBulk}
-            disabled={bulkAmount === null && !bulkLddap && !bulkDate}
+            disabled={!bulkLddap && !bulkDate}
           >
             Apply to Selected
           </Button>
