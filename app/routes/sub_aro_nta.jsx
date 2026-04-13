@@ -53,10 +53,10 @@ export default function SUB_ARO_NTA() {
   const getSubAroRemainingBalance = useCallback((subAro) => {
     // actualObligation = budget + operational_cost
     const actualObligation = (parseFloat(subAro.budget) || 0) + (parseFloat(subAro.Operational_Cost) || 0)
-    // disbursed from the database
-    const disbursed = parseFloat(subAro.disbursed) || 0
-    // remaining = obligation - disbursed (what's left to allocate to NTAs)
-    return Math.max(actualObligation - disbursed, 0)
+    // subAro_amount_obligated from the database
+    const amountObligated = parseFloat(subAro.subAro_amount_obligated) || 0
+    // remaining = obligation - amountObligated (what's left to allocate to NTAs)
+    return Math.max(actualObligation - amountObligated, 0)
   }, [])
 
   /* ── Helper: Calculate total NTA budget allocated (sum of all assignments) ── */
@@ -469,14 +469,14 @@ export default function SUB_ARO_NTA() {
   const getBreakdownValues = useCallback((item) => {
     const subAro = subAroFiles.find(s => s.id === item.sub_aro_id)
     const actualObligation = item.actual_obligation != null ? parseFloat(item.actual_obligation) : (parseFloat(subAro?.budget || 0) + parseFloat(subAro?.Operational_Cost || 0))
-    const disbursed = item.disbursed != null ? parseFloat(item.disbursed) : parseFloat(subAro?.disbursed || 0)
-    const remainingBalance = item.remaining_balance != null ? parseFloat(item.remaining_balance) : Math.max(actualObligation - disbursed, 0)
+    const amountObligated = item.subAro_amount_obligated != null ? parseFloat(item.subAro_amount_obligated) : parseFloat(subAro?.subAro_amount_obligated || 0)
+    const remainingBalance = item.remaining_balance != null ? parseFloat(item.remaining_balance) : Math.max(actualObligation - amountObligated, 0)
     const grantees = item.number_of_grantees != null ? parseInt(item.number_of_grantees) : parseInt(subAro?.number_of_grantees || 0)
     const granted = item.granted_count != null ? parseInt(item.granted_count) : parseInt(subAro?.granted_count || 0)
     const undisbursedCount = item.undisbursed_count != null ? parseInt(item.undisbursed_count) : Math.max(grantees - granted, 0)
     const carryoverBalance = item.carryover_balance != null ? parseFloat(item.carryover_balance) : 0
     const carryoverUndisbursedCount = item.carryover_undisbursed_count != null ? parseInt(item.carryover_undisbursed_count) : undisbursedCount
-    return { subAro, actualObligation, disbursed, remainingBalance, grantees, granted, undisbursedCount, scholarshipProgram: item.scholarship_program || subAro?.scholarship_program, carryoverBalance, carryoverUndisbursedCount }
+    return { subAro, actualObligation, amountObligated, remainingBalance, grantees, granted, undisbursedCount, scholarshipProgram: item.scholarship_program || subAro?.scholarship_program, carryoverBalance, carryoverUndisbursedCount }
   }, [subAroFiles])
 
   // Helper: get carryover details for a SubAro (for display in modal/breakdown)
@@ -825,7 +825,7 @@ export default function SUB_ARO_NTA() {
                                   <div style={{ padding: '12px', background: '#fafafa', borderRadius: 6, border: '1px solid #e5e7eb' }}>
                                     <Text type="secondary" style={{ fontSize: 10, display: 'block', marginBottom: 8, fontWeight: 600, color: '#6b7280', textTransform: 'uppercase' }}>Disbursed</Text>
                                     <Text strong style={{ fontSize: 16, color: '#16a34a' }}>
-                                      ₱{parseFloat(f.disbursed || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                      ₱{parseFloat(f.subAro_amount_obligated || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                     </Text>
                                   </div>
                                 </div>
@@ -844,7 +844,7 @@ export default function SUB_ARO_NTA() {
                                     <Text type="secondary" style={{ fontSize: 10, display: 'block', marginBottom: 8, fontWeight: 600, color: '#6b7280', textTransform: 'uppercase' }}>Disbursement %</Text>
                                     <Text strong style={{ fontSize: 20, color: '#7c3aed' }}>
                                       {(parseFloat(f.budget || 0) + parseFloat(f.Operational_Cost || 0)) > 0
-                                        ? ((parseFloat(f.disbursed || 0) / (parseFloat(f.budget || 0) + parseFloat(f.Operational_Cost || 0))) * 100).toFixed(1)
+                                        ? ((parseFloat(f.subAro_amount_obligated || 0) / (parseFloat(f.budget || 0) + parseFloat(f.Operational_Cost || 0))) * 100).toFixed(1)
                                         : '0.0'}%
                                     </Text>
                                   </div>
@@ -857,7 +857,7 @@ export default function SUB_ARO_NTA() {
                                     <Text strong style={{ fontSize: 12, display: 'block', marginBottom: 12, color: '#374151' }}>Obligation vs Disbursement</Text>
                                     {(() => {
                                       const totalObligation = parseFloat(f.budget || 0) + parseFloat(f.Operational_Cost || 0)
-                                      const disbursed = parseFloat(f.disbursed || 0)
+                                      const disbursed = parseFloat(f.subAro_amount_obligated || 0)
                                       const remaining = Math.max(totalObligation - disbursed, 0)
                                       const obligationData = [
                                         { name: 'Disbursed', value: disbursed },
@@ -938,7 +938,8 @@ export default function SUB_ARO_NTA() {
                                         const carryoverUndisbursedCount = item.carryover_undisbursed_count ? parseInt(item.carryover_undisbursed_count) : undisbursedCount
                                         const disbursementPercent = actualObligation > 0 ? ((disbursed / actualObligation) * 100).toFixed(2) : '0.00'
                                         const grantedPercent = grantees > 0 ? ((granted / grantees) * 100).toFixed(2) : '0.00'
-                                        const hasCarryover = carryoverBalance > 0 || carryoverUndisbursedCount > 0
+                                        const assignedNtasCount = getSubAroAssignedNtas(item.sub_aro_id).length
+                                        const hasCarryover = (assignedNtasCount >= 2) && (carryoverBalance > 0 || carryoverUndisbursedCount > 0)
                                         return (
                                           <div key={idx} style={{ paddingBottom: idx < f.assignments.length - 1 ? 0 : 0, borderBottom: idx < f.assignments.length - 1 ? '1px solid #E5E7EB' : 'none' }}>
                                             {/* Header with SUB-ARO name and scholarship program */}
