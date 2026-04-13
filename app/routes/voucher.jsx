@@ -1,7 +1,7 @@
 import {
   Typography, Card, Select, InputNumber, Input, Button, Tag, Empty,
   Spin, message, Modal, Popconfirm, Space, AutoComplete, Alert,
-  Tooltip, Badge, Tabs
+  Tooltip, Badge, Tabs, Checkbox
 } from 'antd'
 import {
   FileTextOutlined, DownloadOutlined, PrinterOutlined, DeleteOutlined,
@@ -32,6 +32,7 @@ const PROGRAM_AMOUNTS = {
 }
 
 const isAcefProgram = (p) => /ACEF/i.test(p)
+const isCoschoProgram = (p) => /COSCHO/i.test(p)
 
 // ACEF institutional type helpers
 const isAcefPhei = (t) => /^Private$/i.test(t)
@@ -46,6 +47,7 @@ export default function Voucher() {
   const [schoolYear, setSchoolYear] = useState('')
   const [semester, setSemester] = useState('')
   const [customAmount, setCustomAmount] = useState(null)
+  const [firstTimer, setFirstTimer] = useState(false)
 
   const [availableStudents, setAvailableStudents] = useState([])
   const [selectedStudents, setSelectedStudents] = useState([])
@@ -87,7 +89,7 @@ export default function Voucher() {
 
   useEffect(() => {
     if (program) loadStudents()
-  }, [program, schoolYear, semester])
+  }, [program, schoolYear, semester, firstTimer])
 
   useEffect(() => {
     if (isAcefProgram(program) && selectedStudents.length > 0) {
@@ -97,12 +99,14 @@ export default function Voucher() {
       } else if (isAcefSuc(instType)) {
         setCustomAmount(20000)
       }
+    } else if (isCoschoProgram(program)) {
+      setCustomAmount(firstTimer ? 70000 : 40000)
     } else if (program && PROGRAM_AMOUNTS[program]) {
       setCustomAmount(PROGRAM_AMOUNTS[program])
     } else {
       setCustomAmount(null)
     }
-  }, [program, selectedStudents])
+  }, [program, selectedStudents, firstTimer])
 
   const fetchPrograms = async () => {
     try {
@@ -162,6 +166,7 @@ export default function Voucher() {
       let url = `${API_BASE}/voucher/students?program=${encodeURIComponent(program)}`
       if (schoolYear) url += `&ay=${encodeURIComponent(schoolYear)}`
       if (semester) url += `&semester=${encodeURIComponent(semester)}`
+      if (firstTimer && isCoschoProgram(program)) url += `&firstTimer=1`
       const res = await fetch(url, { signal: studentAbortRef.current.signal })
       const data = await res.json()
       setAvailableStudents(data || [])
@@ -174,7 +179,7 @@ export default function Voucher() {
         if (!silent) setStudentsLoading(false)
       }
     }
-  }, [program, schoolYear, semester])
+  }, [program, schoolYear, semester, firstTimer])
 
   const loadHistory = async (silent) => {
     if (!silent) setHistoryLoading(true)
@@ -295,6 +300,7 @@ export default function Voucher() {
         content: 'Changing this will clear your selected students. Continue?',
         onOk: () => {
           setter(value)
+          if (setter === setProgram) setFirstTimer(false)
           setSelectedStudents([])
           setStudentSearch('')
           setStudentOptions([])
@@ -303,8 +309,28 @@ export default function Voucher() {
       })
     } else {
       setter(value)
+      if (setter === setProgram) setFirstTimer(false)
       setStudentSearch('')
       setStudentOptions([])
+      clearPreview()
+    }
+  }, [clearPreview, selectedStudents])
+
+  const handleFirstTimerChange = useCallback((checked) => {
+    if (selectedStudents.length > 0) {
+      Modal.confirm({
+        title: 'Clear students?',
+        content: 'Toggling First Timer will clear your selected students. Continue?',
+        onOk: () => {
+          setFirstTimer(checked)
+          setSelectedStudents([])
+          setStudentSearch('')
+          setStudentOptions([])
+          clearPreview()
+        },
+      })
+    } else {
+      setFirstTimer(checked)
       clearPreview()
     }
   }, [clearPreview, selectedStudents])
@@ -343,6 +369,7 @@ export default function Voucher() {
         setSchoolYear('')
         setSemester('')
         setCustomAmount(null)
+        setFirstTimer(false)
         setSelectedStudents([])
         setStudentSearch('')
         setStudentOptions([])
@@ -369,7 +396,7 @@ export default function Voucher() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: abortRef.current.signal,
-        body: JSON.stringify({ schoolYear, semester, scholarshipProgram: program, customAmount, students: uniqueStudents }),
+        body: JSON.stringify({ schoolYear, semester, scholarshipProgram: program, customAmount, firstTimer, students: uniqueStudents }),
       })
 
       if (!res.ok) {
@@ -400,7 +427,7 @@ export default function Voucher() {
         setGenerating(false)
       }
     }
-  }, [canGenerate, selectedStudents, schoolYear, semester, program, customAmount])
+  }, [canGenerate, selectedStudents, schoolYear, semester, program, customAmount, firstTimer])
 
   useEffect(() => {
     if (!canGenerate) {
@@ -415,7 +442,7 @@ export default function Voucher() {
       return ''
     })
     setPreviewError('')
-  }, [canGenerate, clearPreview, customAmount, program, schoolYear, selectedStudents, semester])
+  }, [canGenerate, clearPreview, customAmount, firstTimer, program, schoolYear, selectedStudents, semester])
 
   useEffect(() => {
     return () => {
@@ -433,7 +460,7 @@ export default function Voucher() {
       const res = await fetch(`${API_BASE}/voucher/accept`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ schoolYear, semester, scholarshipProgram: program, customAmount, students: uniqueStudents, previewFile }),
+        body: JSON.stringify({ schoolYear, semester, scholarshipProgram: program, customAmount, firstTimer, students: uniqueStudents, previewFile }),
       })
       
       if (!res.ok) {
@@ -674,6 +701,13 @@ export default function Voucher() {
             <Text type="secondary" style={{ display: 'block', fontSize: 13, marginBottom: 4 }}>Per Student (₱)</Text>
             <InputNumber style={{ width: '100%' }} size="large" value={customAmount} onChange={setCustomAmount} formatter={v => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')} />
           </div>
+          {isCoschoProgram(program) && (
+            <div style={{ flex: '0 0 auto', display: 'flex', alignItems: 'flex-end', paddingBottom: 4 }}>
+              <Checkbox checked={firstTimer} onChange={(e) => handleFirstTimerChange(e.target.checked)}>
+                <Text strong style={{ fontSize: 13 }}>First Timer</Text>
+              </Checkbox>
+            </div>
+          )}
         </div>
       </Card>
 
