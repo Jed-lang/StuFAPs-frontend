@@ -1,4 +1,4 @@
-import { Card, Row, Col, Typography, Spin, Empty, Select, Space, Button, Badge, Progress, Table, Tag } from 'antd'
+import { Card, Row, Col, Typography, Spin, Empty, Select, Space, Button, Badge, Progress, Table, Tag, Collapse, Tooltip } from 'antd'
 import {
   TeamOutlined,
   CheckCircleOutlined,
@@ -19,9 +19,6 @@ import {
   LineChartOutlined,
 } from '@ant-design/icons'
 import {
-  PieChart,
-  Pie,
-  Cell,
   BarChart,
   Bar,
   XAxis,
@@ -30,8 +27,9 @@ import {
   Tooltip as RechartsTooltip,
   Legend,
   ResponsiveContainer,
-  Area,
-  AreaChart,
+  LineChart,
+  Line,
+  Cell,
 } from 'recharts'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -93,16 +91,14 @@ const SEVERITY_TAGS = {
 
 // ── Shared styles ──
 const cardStyle = {
-  borderRadius: 10,
+  borderRadius: 8,
   border: '1px solid #f0f0f0',
-  boxShadow: '0 1px 4px rgba(0, 0, 0, 0.04)',
   height: '100%',
 }
 
 const sectionCardStyle = {
-  borderRadius: 12,
+  borderRadius: 8,
   border: '1px solid #e8eaed',
-  boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)',
   background: '#fff',
   height: '100%',
 }
@@ -251,9 +247,7 @@ export default function Dashboard() {
   const pct = (v) => data.stats.totalStudents ? ((v / data.stats.totalStudents) * 100).toFixed(1) : '0.0'
 
   const formatCurrency = (v) => {
-    if (v >= 1_000_000) return '\u20B1' + (v / 1_000_000).toFixed(2) + 'M'
-    if (v >= 1_000) return '\u20B1' + (v / 1_000).toFixed(1) + 'K'
-    return '\u20B1' + Number(v).toLocaleString()
+    return formatCompactCurrency(v)
   }
 
   const totalWarnings = WARNING_CONFIG.reduce((sum, w) => sum + (data.warnings[w.key]?.count || 0), 0)
@@ -380,25 +374,17 @@ export default function Dashboard() {
           >
             {data.statusDistribution.some(item => item.value > 0) ? (
               <ResponsiveContainer width="100%" height={280}>
-                <PieChart>
-                  <Pie
-                    data={data.statusDistribution.filter(item => item.value > 0)}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius="52%"
-                    outerRadius="82%"
-                    paddingAngle={3}
-                    dataKey="value"
-                    label={({ name, percent }) => name + ' ' + (percent * 100).toFixed(0) + '%'}
-                    labelLine={{ stroke: '#d9d9d9', strokeWidth: 1 }}
-                  >
+                <BarChart data={data.statusDistribution.filter(item => item.value > 0)} layout="vertical" margin={{ left: 0, right: 30, top: 10, bottom: 5 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" horizontal={false} />
+                  <XAxis type="number" tick={{ fill: '#8c8c8c', fontSize: 11 }} tickLine={false} axisLine={false} />
+                  <YAxis type="category" dataKey="name" tick={{ fill: '#434343', fontSize: 12 }} width={100} tickLine={false} axisLine={false} />
+                  <RechartsTooltip formatter={(value, name) => [value.toLocaleString() + ' scholars', 'Count']} />
+                  <Bar dataKey="value" shape={<RoundedBar />} maxBarSize={24} label={{ position: 'right', fill: '#8c8c8c', fontSize: 11, formatter: (v) => v.toLocaleString() }}>
                     {data.statusDistribution.filter(item => item.value > 0).map((entry, i) => (
                       <Cell key={'cell-' + i} fill={entry.color} />
                     ))}
-                  </Pie>
-                  <RechartsTooltip formatter={(value, name) => [value.toLocaleString() + ' scholars', name]} />
-                  <Legend verticalAlign="bottom" iconSize={8} iconType="circle" />
-                </PieChart>
+                  </Bar>
+                </BarChart>
               </ResponsiveContainer>
             ) : (
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 280 }}>
@@ -453,15 +439,16 @@ export default function Dashboard() {
       {/* ── Annex Analytics: Year Level (F2) + Sex (F3) + HEI Type (F4) ── */}
       <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
         {/* Year Level Distribution - F2 */}
-        <Col xs={24} lg={10}>
+        <Col xs={24} lg={12}>
           <Card
             title={
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <BarChartOutlined style={{ color: '#3b82f6', fontSize: 16 }} />
+                <Tooltip title="Annex F-2">
+                  <BarChartOutlined style={{ color: '#3b82f6', fontSize: 16 }} />
+                </Tooltip>
                 <Text strong style={{ fontSize: 15 }}>Beneficiaries by Year Level</Text>
               </div>
             }
-            extra={<Tag color="blue" style={{ fontSize: 11, borderRadius: 4 }}>Annex F-2</Tag>}
             style={sectionCardStyle}
             styles={{ body: { padding: '16px 20px' } }}
           >
@@ -489,34 +476,39 @@ export default function Dashboard() {
         </Col>
 
         {/* Sex Distribution - F3 */}
-        <Col xs={24} lg={7}>
+        <Col xs={24} lg={6}>
           <Card
             title={
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <UserOutlined style={{ color: '#8b5cf6', fontSize: 16 }} />
+                <Tooltip title="Annex F-3">
+                  <UserOutlined style={{ color: '#8b5cf6', fontSize: 16 }} />
+                </Tooltip>
                 <Text strong style={{ fontSize: 15 }}>By Sex</Text>
               </div>
             }
-            extra={<Tag color="purple" style={{ fontSize: 11, borderRadius: 4 }}>Annex F-3</Tag>}
             style={sectionCardStyle}
             styles={{ body: { padding: '16px 20px' } }}
           >
-            {analytics.sex.some(d => d.value > 0) ? (
-              <ResponsiveContainer width="100%" height={280}>
-                <BarChart data={analytics.sex.filter(d => d.value > 0)} margin={{ left: 0, right: 0, top: 10, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" vertical={false} />
-                  <XAxis dataKey="name" tick={{ fill: '#434343', fontSize: 12 }} tickLine={false} axisLine={false} />
-                  <YAxis tick={{ fill: '#8c8c8c', fontSize: 11 }} tickLine={false} axisLine={false} />
-                  <RechartsTooltip formatter={(value, name) => [value.toLocaleString() + ' scholars', 'Count']} contentStyle={{ borderRadius: 8, border: '1px solid #e8e8e8' }} />
-                  <Bar dataKey="value" radius={[4, 4, 0, 0]} maxBarSize={48} label={{ position: 'top', fill: '#8c8c8c', fontSize: 11, formatter: (v) => v > 0 ? v.toLocaleString() : '' }}>
-                    {analytics.sex.filter(d => d.value > 0).map((entry, i) => (
-                      <Cell key={'sex-' + i} fill={entry.name === 'Male' ? '#3b82f6' : entry.name === 'Female' ? '#ec4899' : '#94a3b8'} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            ) : (
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 280 }}>
+            {analytics.sex.some(d => d.value > 0) ? (() => {
+              const total = analytics.sex.reduce((sum, d) => sum + (d.value || 0), 0)
+              const male = analytics.sex.find(d => d.name === 'Male')?.value || 0
+              const female = analytics.sex.find(d => d.name === 'Female')?.value || 0
+              const malePct = total ? Math.round((male / total) * 100) : 0
+              const femalePct = total ? Math.round((female / total) * 100) : 0
+              return (
+                <div style={{ height: 180, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+                    <Text style={{ color: '#3b82f6', fontSize: 13, fontWeight: 500 }}>Male: {male.toLocaleString()} ({malePct}%)</Text>
+                    <Text style={{ color: '#ec4899', fontSize: 13, fontWeight: 500 }}>Female: {female.toLocaleString()} ({femalePct}%)</Text>
+                  </div>
+                  <div style={{ display: 'flex', height: 24, borderRadius: 12, overflow: 'hidden', background: '#f3f4f6' }}>
+                    <div style={{ width: `${malePct}%`, background: '#3b82f6' }} title={`Male: ${male.toLocaleString()}`} />
+                    <div style={{ width: `${femalePct}%`, background: '#ec4899' }} title={`Female: ${female.toLocaleString()}`} />
+                  </div>
+                </div>
+              )
+            })() : (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 180 }}>
                 <Empty description="No sex data available" />
               </div>
             )}
@@ -524,26 +516,31 @@ export default function Dashboard() {
         </Col>
 
         {/* HEI Type Distribution - F4 */}
-        <Col xs={24} lg={7}>
+        <Col xs={24} lg={6}>
           <Card
             title={
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <BankOutlined style={{ color: '#0891b2', fontSize: 16 }} />
+                <Tooltip title="Annex F-4">
+                  <BankOutlined style={{ color: '#0891b2', fontSize: 16 }} />
+                </Tooltip>
                 <Text strong style={{ fontSize: 15 }}>By HEI Type</Text>
               </div>
             }
-            extra={<Tag color="cyan" style={{ fontSize: 11, borderRadius: 4 }}>Annex F-4</Tag>}
             style={sectionCardStyle}
             styles={{ body: { padding: '16px 20px' } }}
           >
             {analytics.hei_type.some(d => d.value > 0) ? (
-              <ResponsiveContainer width="100%" height={280}>
-                <BarChart data={analytics.hei_type.filter(d => d.value > 0)} margin={{ left: 0, right: 0, top: 10, bottom: 5 }}>
+              <ResponsiveContainer width="100%" height={180}>
+                <BarChart data={analytics.hei_type.filter(d => d.value > 0)} margin={{ left: 0, right: 0, top: 20, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" vertical={false} />
                   <XAxis dataKey="name" tick={{ fill: '#434343', fontSize: 12 }} tickLine={false} axisLine={false} />
                   <YAxis tick={{ fill: '#8c8c8c', fontSize: 11 }} tickLine={false} axisLine={false} />
                   <RechartsTooltip formatter={(value, name) => [value.toLocaleString() + ' scholars', 'Count']} contentStyle={{ borderRadius: 8, border: '1px solid #e8e8e8' }} />
-                  <Bar dataKey="value" radius={[4, 4, 0, 0]} maxBarSize={48} label={{ position: 'top', fill: '#8c8c8c', fontSize: 11, formatter: (v) => v > 0 ? v.toLocaleString() : '' }}>
+                  <Bar dataKey="value" radius={[4, 4, 0, 0]} maxBarSize={48} label={{ position: 'top', fill: '#8c8c8c', fontSize: 11, formatter: (v) => {
+                    const total = analytics.hei_type.reduce((sum, d) => sum + (d.value || 0), 0);
+                    const pct = total ? Math.round((v / total) * 100) : 0;
+                    return v > 0 ? `${v.toLocaleString()} (${pct}%)` : '';
+                  } }}>
                     {analytics.hei_type.filter(d => d.value > 0).map((entry, i) => {
                       const colors = { 'SUCs': '#16a34a', 'LUCs': '#f59e0b', 'Private': '#3b82f6' }
                       return <Cell key={'hei-' + i} fill={colors[entry.name] || '#94a3b8'} />
@@ -552,7 +549,7 @@ export default function Dashboard() {
                 </BarChart>
               </ResponsiveContainer>
             ) : (
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 280 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 180 }}>
                 <Empty description="No HEI type data available" />
               </div>
             )}
@@ -561,19 +558,17 @@ export default function Dashboard() {
       </Row>
 
       {/* ── CMSP Breakdown + ESTATISTIKOLAR Breakdown ── */}
-      <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
-        <Col xs={24} lg={12}>
-          <Card
-            title={
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <BarChartOutlined style={{ color: '#3b82f6', fontSize: 16 }} />
-                <Text strong style={{ fontSize: 15 }}>CMSP Breakdown</Text>
-              </div>
-            }
-            extra={<Tag color="blue" style={{ fontSize: 11, borderRadius: 4 }}>Sub-types</Tag>}
-            style={sectionCardStyle}
-            styles={{ body: { padding: '16px 20px' } }}
-          >
+      <Collapse defaultActiveKey={[]} style={{ marginBottom: 16, background: '#fff', borderRadius: 8, border: '1px solid #e8eaed' }}>
+        <Collapse.Panel
+          key="cmsp"
+          header={
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <BarChartOutlined style={{ color: '#3b82f6', fontSize: 16 }} />
+              <Text strong style={{ fontSize: 15 }}>CMSP Breakdown</Text>
+            </div>
+          }
+        >
+          <div style={{ padding: '16px 20px' }}>
             {analytics.cmsp_breakdown.some(d => d.value > 0) ? (
               <ResponsiveContainer width="100%" height={280}>
                 <BarChart data={analytics.cmsp_breakdown.filter(d => d.value > 0)} layout="vertical" margin={{ left: 10, right: 30, top: 10, bottom: 5 }}>
@@ -599,21 +594,19 @@ export default function Dashboard() {
                 <Empty description="No CMSP data available" />
               </div>
             )}
-          </Card>
-        </Col>
+          </div>
+        </Collapse.Panel>
 
-        <Col xs={24} lg={12}>
-          <Card
-            title={
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <BarChartOutlined style={{ color: '#8b5cf6', fontSize: 16 }} />
-                <Text strong style={{ fontSize: 15 }}>ESTATISTIKOLAR Breakdown</Text>
-              </div>
-            }
-            extra={<Tag color="purple" style={{ fontSize: 11, borderRadius: 4 }}>Full vs Half</Tag>}
-            style={sectionCardStyle}
-            styles={{ body: { padding: '16px 20px' } }}
-          >
+        <Collapse.Panel
+          key="estat"
+          header={
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <BarChartOutlined style={{ color: '#8b5cf6', fontSize: 16 }} />
+              <Text strong style={{ fontSize: 15 }}>ESTATISTIKOLAR Breakdown</Text>
+            </div>
+          }
+        >
+          <div style={{ padding: '16px 20px' }}>
             {analytics.estat_breakdown.some(d => d.value > 0) ? (
               <ResponsiveContainer width="100%" height={280}>
                 <BarChart data={analytics.estat_breakdown.filter(d => d.value > 0)} layout="vertical" margin={{ left: 10, right: 30, top: 10, bottom: 5 }}>
@@ -634,9 +627,9 @@ export default function Dashboard() {
                 <Empty description="No ESTATISTIKOLAR data available" />
               </div>
             )}
-          </Card>
-        </Col>
-      </Row>
+          </div>
+        </Collapse.Panel>
+      </Collapse>
 
       {/* ── Disbursement Trends + Disbursement by Program (side by side) ── */}
       <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
@@ -654,13 +647,7 @@ export default function Dashboard() {
           >
             {analytics.disbursement_trends.length > 0 ? (
               <ResponsiveContainer width="100%" height={320}>
-                <AreaChart data={analytics.disbursement_trends} margin={{ left: 20, right: 30, top: 10, bottom: 5 }}>
-                  <defs>
-                    <linearGradient id="colorAmount" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#7c3aed" stopOpacity={0.15} />
-                      <stop offset="95%" stopColor="#7c3aed" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
+                <LineChart data={analytics.disbursement_trends} margin={{ left: 20, right: 30, top: 10, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" vertical={false} />
                   <XAxis
                     dataKey="label"
@@ -675,11 +662,7 @@ export default function Dashboard() {
                     tick={{ fill: '#8c8c8c', fontSize: 11 }}
                     tickLine={false}
                     axisLine={false}
-                    tickFormatter={(v) => {
-                      if (v >= 1_000_000) return '\u20B1' + (v / 1_000_000).toFixed(1) + 'M'
-                      if (v >= 1_000) return '\u20B1' + (v / 1_000).toFixed(0) + 'K'
-                      return '\u20B1' + v
-                    }}
+                    tickFormatter={(v) => formatCompactCurrency(v)}
                   />
                   <RechartsTooltip
                     formatter={(value, name) => {
@@ -689,9 +672,9 @@ export default function Dashboard() {
                     labelFormatter={(label) => label}
                     contentStyle={{ borderRadius: 8, border: '1px solid #e8e8e8' }}
                   />
-                  <Area type="monotone" dataKey="total_amount" stroke="#7c3aed" strokeWidth={2.5} fill="url(#colorAmount)" dot={{ r: 4, fill: '#7c3aed' }} activeDot={{ r: 6 }} />
+                  <Line type="monotone" dataKey="total_amount" stroke="#7c3aed" strokeWidth={2} dot={{ r: 3 }} activeDot={{ r: 6 }} />
                   <Legend verticalAlign="top" formatter={(v) => v === 'total_amount' ? 'Amount Disbursed' : v} iconType="line" />
-                </AreaChart>
+                </LineChart>
               </ResponsiveContainer>
             ) : (
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 320 }}>
@@ -824,7 +807,13 @@ export default function Dashboard() {
               severity: w.severity,
               count: data.warnings[w.key]?.count || 0,
               path: w.path,
-            }))}
+            })).sort((a, b) => {
+              const weights = { critical: 4, high: 3, medium: 2, low: 1 }
+              const wA = weights[a.severity] || 0
+              const wB = weights[b.severity] || 0
+              if (wA !== wB) return wB - wA
+              return b.count - a.count
+            })}
             columns={[
               {
                 title: 'Issue',

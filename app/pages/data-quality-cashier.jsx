@@ -1,5 +1,5 @@
-import { Typography, Table, Input, InputNumber, DatePicker, Button, message, Tag, Switch, Space, Select, Card, Empty, Divider, Tooltip } from 'antd'
-import { SaveOutlined, SearchOutlined, CheckCircleOutlined, WarningOutlined, ClearOutlined, FilterOutlined, EditOutlined, UndoOutlined } from '@ant-design/icons'
+import { Typography, Table, Input, InputNumber, DatePicker, Button, message, Tag, Switch, Space, Select, Card, Empty, Divider, Tooltip, Progress, Row, Col } from 'antd'
+import { SaveOutlined, SearchOutlined, CheckCircleOutlined, WarningOutlined, ClearOutlined, FilterOutlined, EditOutlined, UndoOutlined, WalletOutlined } from '@ant-design/icons'
 import { useEffect, useState, useCallback, useMemo, useRef, memo } from 'react'
 import { API_BASE } from '../lib/config'
 import dayjs from 'dayjs'
@@ -84,6 +84,23 @@ export default function DataQualityCashier({ readOnly = false }) {
   const [bulkDate, setBulkDate] = useState(null)
   const [undoStack, setUndoStack] = useState([])
   const [autoFillDate, setAutoFillDate] = useState(true)
+  const [dqStats, setDqStats] = useState({ total: 0, incomplete: 0, complete: 0 })
+
+  // Fetch data quality stats
+  useEffect(() => {
+    const fetchStats = async () => {
+      try {
+        const res = await fetch(`${API_BASE}/dashboard/stats`)
+        if (res.ok) {
+          const d = await res.json()
+          if (d.data_quality?.cashier) setDqStats(d.data_quality.cashier)
+        }
+      } catch (err) {
+        console.error('Failed to fetch data quality stats:', err)
+      }
+    }
+    fetchStats()
+  }, [])
 
   // Filters
   const [filterOptions, setFilterOptions] = useState({ academic_years: [], semesters: [], scholarship_programs: [] })
@@ -418,6 +435,31 @@ export default function DataQualityCashier({ readOnly = false }) {
               Save Changes ({editCount})
             </Button>
           )}
+        </div>
+
+        {/* Progress Bar */}
+        <div style={{ marginBottom: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+            <div style={{ width: 32, height: 32, borderRadius: 8, background: '#0891b212', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <WalletOutlined style={{ fontSize: 16, color: '#0891b2' }} />
+            </div>
+            <Text strong style={{ fontSize: 14 }}>Completion Progress</Text>
+          </div>
+          <Progress percent={dqStats.total > 0 ? Math.round((dqStats.complete / dqStats.total) * 100) : 0} strokeColor="#0891b2" trailColor="#f0f0f0" />
+          <Row gutter={16} style={{ marginTop: 8 }}>
+            <Col span={8}>
+              <Text style={{ color: '#8c8c8c', fontSize: 12, display: 'block' }}>Total</Text>
+              <Text strong style={{ fontSize: 16 }}>{dqStats.total.toLocaleString()}</Text>
+            </Col>
+            <Col span={8}>
+              <Text style={{ color: '#8c8c8c', fontSize: 12, display: 'block' }}>Complete</Text>
+              <Text strong style={{ fontSize: 16, color: '#16a34a' }}>{dqStats.complete.toLocaleString()}</Text>
+            </Col>
+            <Col span={8}>
+              <Text style={{ color: '#8c8c8c', fontSize: 12, display: 'block' }}>Incomplete</Text>
+              <Text strong style={{ fontSize: 16, color: '#d4380d' }}>{dqStats.incomplete.toLocaleString()}</Text>
+            </Col>
+          </Row>
         </div>
 
         {/* Required Filters */}
