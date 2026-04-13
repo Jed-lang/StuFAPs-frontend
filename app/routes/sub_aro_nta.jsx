@@ -48,6 +48,7 @@ export default function SUB_ARO_NTA() {
   const [loadingSubAroFilter, setLoadingSubAroFilter] = useState(false)
   const [previousBreakdown, setPreviousBreakdown] = useState([]) // Track original data when editing
   const [exceedingBalances, setExceedingBalances] = useState([])
+  const [expandedSubAroGroups, setExpandedSubAroGroups] = useState({}) // Track which SubAro groups are expanded
 
   /* ── Helper: Calculate remaining balance for a SubAro ── */
   const getSubAroRemainingBalance = useCallback((subAro) => {
@@ -62,6 +63,29 @@ export default function SUB_ARO_NTA() {
   /* ── Helper: Calculate total NTA budget allocated (sum of all assignments) ── */
   const getNTATotalBudgetAllocated = useCallback((ntaFile) => {
     return parseFloat(ntaFile.assignments?.reduce((sum, item) => sum + (parseFloat(item.nta_budget_allocated || 0)), 0) || 0)
+  }, [])
+
+  /* ── Helper: Group SubAros by reference and sort by latest (created_at DESC) ── */
+  const groupSubArosByReference = useCallback((items) => {
+    const grouped = {}
+    items.forEach(item => {
+      const key = item.sub_aro_reference
+      if (!grouped[key]) {
+        grouped[key] = []
+      }
+      grouped[key].push(item)
+    })
+    
+    // Sort each group by created_at/updated_at DESC (newest first = most updated/latest)
+    Object.keys(grouped).forEach(key => {
+      grouped[key].sort((a, b) => {
+        const dateA = new Date(b.created_at || b.updated_at || 0)  // b first = newest
+        const dateB = new Date(a.created_at || a.updated_at || 0)
+        return dateA - dateB  // descending order (newest first)
+      })
+    })
+    
+    return grouped
   }, [])
 
   /* ── Fetch ── */
@@ -1001,15 +1025,15 @@ export default function SUB_ARO_NTA() {
                                                   </Text>
                                                 </div>
                                                 <div style={{ borderRight: '1px solid #E5E7EB', paddingRight: 12 }}>
-                                                  <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 6, fontWeight: 600, color: '#6B7280', textTransform: 'uppercase' }}>Grant % Progress</Text>
-                                                  <Text strong style={{ fontSize: 13, color: '#1F2937' }}>
-                                                    {grantedPercent}%
-                                                  </Text>
-                                                </div>
-                                                <div>
                                                   <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 6, fontWeight: 600, color: '#6B7280', textTransform: 'uppercase' }}>Undisbursed Count</Text>
                                                   <Text strong style={{ fontSize: 13, color: '#1F2937' }}>
                                                     {undisbursedCount}
+                                                  </Text>
+                                                </div>
+                                                <div style={{paddingRight: 12 }}>
+                                                  <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 6, fontWeight: 600, color: '#6B7280', textTransform: 'uppercase' }}>Grant % Progress</Text>
+                                                  <Text strong style={{ fontSize: 13, color: '#1F2937' }}>
+                                                    {grantedPercent}%
                                                   </Text>
                                                 </div>
                                               </div>
@@ -1850,7 +1874,6 @@ export default function SUB_ARO_NTA() {
                           // 1. Remaining balance > 0
                           // 2. Fiscal year (yearsuffix) matches selected
                           // 3. Scholarship program matches selected (if selected)
-                          // 4. Not already in current breakdown
                           const subarosWithBalance = exceedingBalances
                             .filter(item => 
                               parseFloat(item.remaining_obligation_balance || 0) > 0 &&
@@ -1858,72 +1881,154 @@ export default function SUB_ARO_NTA() {
                               (!selectedScholarshipProgram || item.scholarship_program === selectedScholarshipProgram)
                             )
 
-                          return subarosWithBalance.length > 0 ? (
-                            subarosWithBalance.map((item, idx) => {
-                              const isSelected = subAroBreakdown.some(b => b.sub_aro_id === item.sub_aro_id)
-                              const remainingBalance = parseFloat(item.remaining_obligation_balance || 0)
-                              const actualObligation = parseFloat(item.actual_obligation || 0)
-                              const ntaBudgetAllocated = parseFloat(item.nta_budget_allocated || 0)
+                          // Group by sub_aro_reference, sorted by latest (created_at DESC)
+                          const grouped = groupSubArosByReference(subarosWithBalance)
+
+                          return Object.keys(grouped).length > 0 ? (
+                            Object.keys(grouped).map((subAroRef) => {
+                              const assignments = grouped[subAroRef]
+                              const primaryItem = assignments[0]  // Latest/newest (most updated)
+                              const secondaryItems = assignments.slice(1)  // Older assignments
+                              const isExpanded = expandedSubAroGroups[subAroRef] || false
+                              const isSelected = subAroBreakdown.some(b => b.sub_aro_id === primaryItem.sub_aro_id)
+                              const remainingBalance = parseFloat(primaryItem.remaining_obligation_balance || 0)
+                              const actualObligation = parseFloat(primaryItem.actual_obligation || 0)
+                              const ntaBudgetAllocated = parseFloat(primaryItem.nta_budget_allocated || 0)
                               
                               return (
-                                <Tooltip
-                                  key={idx}
-                                  title={
-                                    <div style={{ fontSize: 10 }}>
-                                      <div style={{ marginBottom: 6 }}>
-                                        <div style={{ color: '#ccc', fontSize: 8, marginBottom: 1 }}>REMAINING</div>
-                                        <div style={{ fontSize: 11, color: '#4ade80', fontWeight: 600 }}>₱{remainingBalance.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</div>
+                                <div key={subAroRef}>
+                                  {/* Primary Item: Latest/Newest Assignment */}
+                                  <Tooltip
+                                    title={
+                                      <div style={{ fontSize: 10 }}>
+                                        <div style={{ marginBottom: 6 }}>
+                                          <div style={{ color: '#ccc', fontSize: 8, marginBottom: 1 }}>ACTUAL OBLIGATION</div>
+                                          <div style={{ fontSize: 11, color: '#60a5fa', fontWeight: 600 }}>₱{actualObligation.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</div>
+                                        </div>
+                                        <div style={{ marginBottom: 6 }}>
+                                          <div style={{ color: '#ccc', fontSize: 8, marginBottom: 1 }}>REMAINING OBLIGATION</div>
+                                          <div style={{ fontSize: 11, color: '#4ade80', fontWeight: 600 }}>₱{remainingBalance.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</div>
+                                        </div>
+                                        <div style={{ marginBottom: 6 }}>
+                                          <div style={{ color: '#ccc', fontSize: 8, marginBottom: 1 }}>PREV. ALLOC.</div>
+                                          <div style={{ fontSize: 11, color: '#d8b4fe', fontWeight: 600 }}>₱{ntaBudgetAllocated.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</div>
+                                        </div>
+                                        {primaryItem.nta_reference && (
+                                          <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid #444', color: '#93c5fd', fontSize: 9 }}>
+                                            From: NTA {primaryItem.nta_reference}
+                                          </div>
+                                        )}
                                       </div>
-                                      <div style={{ marginBottom: 6 }}>
-                                        <div style={{ color: '#ccc', fontSize: 8, marginBottom: 1 }}>OBLIGATION</div>
-                                        <div style={{ fontSize: 11, color: '#60a5fa', fontWeight: 600 }}>₱{actualObligation.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</div>
+                                    }
+                                    placement="left"
+                                  >
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'help', padding: '6px 4px', borderRadius: 3, background: isSelected ? '#f0f9ff' : 'transparent', border: isSelected ? '1px solid #bfdbfe' : '1px solid transparent', marginBottom: 4 }}>
+                                      <Checkbox
+                                        checked={isSelected}
+                                        onChange={(e) => {
+                                          if (e.target.checked) {
+                                            const subAroFile = subAroFiles.find(s => s.id === primaryItem.sub_aro_id)
+                                            const newBreakdown = [
+                                              ...subAroBreakdown,
+                                              {
+                                                sub_aro_id: primaryItem.sub_aro_id,
+                                                budget: remainingBalance,
+                                                title: subAroFile ? `CHEDRO IV-${subAroFile.yearsuffix}-${subAroFile.number_count}` : `CHEDRO IV-${primaryItem.sub_aro_reference}`,
+                                                actual_obligation: actualObligation,
+                                                nta_budget_allocated: remainingBalance,
+                                                scholarship_program: primaryItem.scholarship_program
+                                              }
+                                            ]
+                                            setSubAroBreakdown(newBreakdown)
+                                          } else {
+                                            const newBreakdown = subAroBreakdown.filter(b => b.sub_aro_id !== primaryItem.sub_aro_id)
+                                            setSubAroBreakdown(newBreakdown)
+                                          }
+                                        }}
+                                        onClick={(e) => e.stopPropagation()}
+                                      />
+                                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', alignItems: 'center', flex: 1 }}>
+                                        <div style={{ gridRow: '1 / 3', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+                                          <Text style={{ fontSize: 12, fontWeight: 600, color: '#1f2937', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                            CHEDRO IV-{primaryItem.sub_aro_reference}
+                                          </Text>
+                                          {secondaryItems.length > 0 && (
+                                            <Text style={{ fontSize: 9, color: '#9ca3af', marginTop: 2 }} type="secondary">
+                                              {secondaryItems.length} more
+                                            </Text>
+                                          )}
+                                        </div>
+                                        <div>
+                                          <Text style={{ fontSize: 11, color: '#059669', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                                            Remaining: <span style={{ fontWeight: 700 }}>₱{remainingBalance.toLocaleString('en-PH', { maximumFractionDigits: 0 })}</span>
+                                          </Text>
+                                        </div>
+                                        <div>
+                                          <Text style={{ fontSize: 11, color: '#6b7280', fontWeight: 500, whiteSpace: 'nowrap' }}>
+                                            NTA: <span style={{ color: '#059669', fontWeight: 600 }}>{primaryItem.nta_reference}</span>
+                                          </Text>
+                                        </div>
                                       </div>
-                                      <div style={{ marginBottom: 6 }}>
-                                        <div style={{ color: '#ccc', fontSize: 8, marginBottom: 1 }}>PREV. ALLOC.</div>
-                                        <div style={{ fontSize: 11, color: '#d8b4fe', fontWeight: 600 }}>₱{ntaBudgetAllocated.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</div>
-                                      </div>
-                                      {item.nta_reference && (
-                                        <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid #444', color: '#93c5fd', fontSize: 9 }}>
-                                          From: {item.nta_reference}
+                                    </div>
+                                  </Tooltip>
+
+                                  {/* Secondary Items: Expandable older assignments */}
+                                  {secondaryItems.length > 0 && (
+                                    <div style={{ marginLeft: 24, marginBottom: 4 }}>
+                                      <Button
+                                        type="text"
+                                        size="small"
+                                        onClick={() => setExpandedSubAroGroups(prev => ({ ...prev, [subAroRef]: !isExpanded }))}
+                                        style={{ paddingLeft: 0, fontSize: 10, color: '#3b82f6', height: 'auto', padding: '2px 0' }}
+                                      >
+                                        {isExpanded ? '−' : '+'} {secondaryItems.length} more allocation{secondaryItems.length !== 1 ? 's' : ''}
+                                      </Button>
+                                      {isExpanded && (
+                                        <div style={{ marginTop: 6 }}>
+                                          {secondaryItems.map((item, secIdx) => {
+                                            const secRemainingBalance = parseFloat(item.remaining_obligation_balance || 0)
+                                            const secActualObligation = parseFloat(item.actual_obligation || 0)
+                                            const secNtaBudgetAllocated = parseFloat(item.nta_budget_allocated || 0)
+                                            
+                                            return (
+                                              <Tooltip
+                                                key={secIdx}
+                                                title={
+                                                  <div style={{ fontSize: 10 }}>
+                                                    <div style={{ marginBottom: 6 }}>
+                                                      <div style={{ color: '#ccc', fontSize: 8, marginBottom: 1 }}>ACTUAL OBLIGATION</div>
+                                                      <div style={{ fontSize: 11, color: '#60a5fa', fontWeight: 600 }}>₱{secActualObligation.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</div>
+                                                    </div>
+                                                    <div style={{ marginBottom: 6 }}>
+                                                      <div style={{ color: '#ccc', fontSize: 8, marginBottom: 1 }}>REMAINING OBLIGATION</div>
+                                                      <div style={{ fontSize: 11, color: '#4ade80', fontWeight: 600 }}>₱{secRemainingBalance.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</div>
+                                                    </div>
+                                                    <div style={{ marginBottom: 6 }}>
+                                                      <div style={{ color: '#ccc', fontSize: 8, marginBottom: 1 }}>PREV. ALLOC.</div>
+                                                      <div style={{ fontSize: 11, color: '#d8b4fe', fontWeight: 600 }}>₱{secNtaBudgetAllocated.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</div>
+                                                    </div>
+                                                    {item.nta_reference && (
+                                                      <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid #444', color: '#93c5fd', fontSize: 9 }}>
+                                                        From: NTA {item.nta_reference}
+                                                      </div>
+                                                    )}
+                                                  </div>
+                                                }
+                                                placement="left"
+                                              >
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'help', padding: '4px 4px', borderRadius: 3, background: '#f3f4f6', marginBottom: 3, fontSize: 10 }}>
+                                                  <Text style={{ fontSize: 10, color: '#6b7280', flex: 1 }}>
+                                                    NTA {item.nta_reference} • Remaining: ₱{secRemainingBalance.toLocaleString('en-PH', { maximumFractionDigits: 0 })}
+                                                  </Text>
+                                                </div>
+                                              </Tooltip>
+                                            )
+                                          })}
                                         </div>
                                       )}
                                     </div>
-                                  }
-                                  placement="left"
-                                >
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'help', padding: '6px 4px', borderRadius: 3, background: isSelected ? '#f0f9ff' : 'transparent', border: isSelected ? '1px solid #bfdbfe' : '1px solid transparent', marginBottom: 4 }}>
-                                    <Checkbox
-                                      checked={isSelected}
-                                      onChange={(e) => {
-                                        if (e.target.checked) {
-                                          const subAroFile = subAroFiles.find(s => s.id === item.sub_aro_id)
-                                          const newBreakdown = [
-                                            ...subAroBreakdown,
-                                            {
-                                              sub_aro_id: item.sub_aro_id,
-                                              budget: remainingBalance,
-                                              title: subAroFile ? `CHEDRO IV-${subAroFile.yearsuffix}-${subAroFile.number_count}` : `CHEDRO IV-${item.sub_aro_reference}`,
-                                              actual_obligation: actualObligation,
-                                              nta_budget_allocated: remainingBalance,
-                                              scholarship_program: item.scholarship_program
-                                            }
-                                          ]
-                                          setSubAroBreakdown(newBreakdown)
-                                        } else {
-                                          const newBreakdown = subAroBreakdown.filter(b => b.sub_aro_id !== item.sub_aro_id)
-                                          setSubAroBreakdown(newBreakdown)
-                                        }
-                                      }}
-                                      onClick={(e) => e.stopPropagation()}
-                                    />
-                                    <Text style={{ fontSize: 11, fontWeight: 500, color: '#1f2937', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                      CHEDRO IV-{item.sub_aro_reference}
-                                    </Text>
-                                    <Text strong style={{ fontSize: 10, color: '#059669', whiteSpace: 'nowrap' }}>
-                                      ₱{remainingBalance.toLocaleString('en-PH', { maximumFractionDigits: 0 })}
-                                    </Text>
-                                  </div>
-                                </Tooltip>
+                                  )}
+                                </div>
                               )
                             })
                           ) : (
