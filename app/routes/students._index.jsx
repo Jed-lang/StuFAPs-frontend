@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Typography, Table, Button, Input, Space, Select, Tag, message, Popover, Popconfirm, Drawer, Tooltip, Dropdown, Empty } from 'antd'
-import { InfoCircleOutlined, FileExcelOutlined, FilePdfOutlined, FilterOutlined, CheckCircleOutlined, SortAscendingOutlined, PlusOutlined, EditOutlined, SaveOutlined, CloseOutlined, LoadingOutlined, DeleteOutlined } from '@ant-design/icons'
+import { Typography, Table, Button, Input, InputNumber, Space, Select, Tag, message, Popover, Popconfirm, Drawer, Tooltip, Dropdown, Empty } from 'antd'
+import { InfoCircleOutlined, FileExcelOutlined, FilePdfOutlined, FilterOutlined, CheckCircleOutlined, SortAscendingOutlined, PlusOutlined, EditOutlined, SaveOutlined, CloseOutlined, LoadingOutlined, DeleteOutlined, WarningOutlined } from '@ant-design/icons'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import * as XLSX from 'xlsx-js-style'
 import { API_BASE } from '../lib/config'
@@ -251,6 +251,84 @@ const DISB_FIELD_MAP = {
 }
 
 const YEAR_LEVELS = ['I', 'II', 'III', 'IV', 'V', 'VI']
+
+// Check consistency of AY, semester, and year level across a student's disbursements.
+// Returns a Map<disbursement.id, { ay?: string, semester?: string, yearLevel?: string }>
+const checkDisbursementConsistency = (disbursements) => {
+  const warnings = new Map()
+  if (!disbursements || disbursements.length < 2) return warnings
+
+  const parseAyStart = (ay) => {
+    const m = String(ay || '').match(/^(\d{4})-(\d{4})$/)
+    return m ? Number(m[1]) : null
+  }
+  const semOrder = (s) => {
+    const v = String(s || '').toLowerCase()
+    if (v.includes('first') || v === '1') return 1
+    if (v.includes('second') || v === '2') return 2
+    return 0
+  }
+  const ylIndex = (yl) => YEAR_LEVELS.indexOf(yl)
+
+  // Sort by AY start year, then semester order
+  const sorted = [...disbursements]
+    .filter(d => d.academic_year)
+    .sort((a, b) => {
+      const ayA = parseAyStart(a.academic_year) ?? 0
+      const ayB = parseAyStart(b.academic_year) ?? 0
+      if (ayA !== ayB) return ayA - ayB
+      return semOrder(a.semester) - semOrder(b.semester)
+    })
+
+  for (let i = 1; i < sorted.length; i++) {
+    const prev = sorted[i - 1]
+    const curr = sorted[i]
+    const w = {}
+
+    // AY consistency: should increase by 0 (same AY, different sem) or 1
+    const prevAy = parseAyStart(prev.academic_year)
+    const currAy = parseAyStart(curr.academic_year)
+    if (prevAy !== null && currAy !== null) {
+      const ayDiff = currAy - prevAy
+      if (ayDiff < 0) {
+        w.ay = 'AY goes backward'
+      } else if (ayDiff > 1) {
+        w.ay = `AY skipped ${ayDiff - 1} year(s)`
+      }
+    }
+
+    // Semester consistency within same AY
+    const prevSem = semOrder(prev.semester)
+    const currSem = semOrder(curr.semester)
+    if (prevAy !== null && currAy !== null && prevAy === currAy && prevSem > 0 && currSem > 0) {
+      if (currSem <= prevSem) {
+        w.semester = currSem === prevSem ? 'Duplicate semester in same AY' : 'Semester order reversed'
+      }
+    }
+
+    // Year level consistency
+    const prevYl = ylIndex(prev.curriculum_year_level)
+    const currYl = ylIndex(curr.curriculum_year_level)
+    if (prevYl >= 0 && currYl >= 0) {
+      const ylDiff = currYl - prevYl
+      if (ylDiff < 0) {
+        w.yearLevel = 'Year level decreased'
+      } else if (ylDiff > 1) {
+        w.yearLevel = `Year level skipped (${prev.curriculum_year_level} → ${curr.curriculum_year_level})`
+      }
+      // Same AY should have same year level
+      if (prevAy !== null && currAy !== null && prevAy === currAy && prevYl !== currYl) {
+        w.yearLevel = `Year level changed within same AY`
+      }
+    }
+
+    if (Object.keys(w).length > 0) {
+      warnings.set(curr.id, w)
+    }
+  }
+
+  return warnings
+}
 
 const normalizeSemester = (sem = '') => {
   const val = String(sem || '').toLowerCase()
@@ -712,7 +790,7 @@ export default function StudentsIndex() {
   }
 
   // StuFAPs-editable fields (not accounting/cashier — those are read-only for StuFAPs)
-  const STUFAPS_EDITABLE_FIELDS = ['sub_aro', 'nta', 'fund_source', 'voucher_tracking_no', 'mode_of_payment', 'atm_account_no', 'date_process', 'status', 'remarks']
+  const STUFAPS_EDITABLE_FIELDS = ['academic_year', 'semester', 'curriculum_year_level', 'amount', 'sub_aro', 'nta', 'fund_source', 'voucher_tracking_no', 'mode_of_payment', 'atm_account_no', 'date_process', 'status', 'remarks']
 
   // Start editing a row: snapshot current values
   const startEditingRow = (disbRecord) => {
@@ -820,6 +898,7 @@ export default function StudentsIndex() {
     }
 
     const totalAmount = disbursements.reduce((sum, d) => sum + (Number(d.amount) || 0), 0)
+    const consistencyWarnings = checkDisbursementConsistency(disbursements)
 
     // Render a cell — editable input if row is being edited, otherwise plain text
     const renderField = (field, r, opts = {}) => {
@@ -828,6 +907,49 @@ export default function StudentsIndex() {
       const val = isEditing ? (editingRowValues[field] ?? '') : (r[field] ?? '')
 
       if (isEditing && editable) {
+        if (field === 'semester') {
+          return (
+            <Select
+              size="small"
+              style={{ width: '100%', fontSize: 12 }}
+              value={val || undefined}
+              onChange={(v) => setEditingRowValues(prev => ({ ...prev, [field]: v || '' }))}
+              placeholder="Select"
+              allowClear
+            >
+              <Option value="First">First</Option>
+              <Option value="Second">Second</Option>
+            </Select>
+          )
+        }
+        if (field === 'curriculum_year_level') {
+          return (
+            <Select
+              size="small"
+              style={{ width: '100%', fontSize: 12 }}
+              value={val || undefined}
+              onChange={(v) => setEditingRowValues(prev => ({ ...prev, [field]: v || '' }))}
+              placeholder="Select"
+              allowClear
+            >
+              {YEAR_LEVELS.map(yl => <Option key={yl} value={yl}>{yl}</Option>)}
+            </Select>
+          )
+        }
+        if (field === 'amount') {
+          return (
+            <InputNumber
+              size="small"
+              style={{ width: '100%', fontSize: 12 }}
+              value={val || null}
+              min={0}
+              onChange={(v) => setEditingRowValues(prev => ({ ...prev, [field]: v }))}
+              onPressEnter={() => handleSaveRow(record, r)}
+              onKeyDown={(e) => { if (e.key === 'Escape') setEditingRow(null) }}
+              formatter={v => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
+            />
+          )
+        }
         if (field === 'mode_of_payment') {
           return (
             <Select
@@ -859,43 +981,53 @@ export default function StudentsIndex() {
       return <span style={{ fontSize: 12, ...(opts.style || {}) }}>{val || '—'}</span>
     }
 
+    const warnIcon = (msg) => (
+      <Tooltip title={msg}>
+        <WarningOutlined style={{ color: '#faad14', fontSize: 12, marginLeft: 4 }} />
+      </Tooltip>
+    )
+
     const disbColumns = [
       {
         title: 'Academic Year',
         dataIndex: 'academic_year',
         width: 110,
         fixed: 'left',
-        render: v => <span style={{ fontWeight: 500, fontSize: 12 }}>{v || '—'}</span>,
+        render: (v, r) => {
+          const w = consistencyWarnings.get(r.id)
+          return <span style={{ display: 'inline-flex', alignItems: 'center' }}>{renderField('academic_year', r, { style: { fontWeight: 500 } })}{w?.ay && warnIcon(w.ay)}</span>
+        },
       },
       {
         title: 'Semester',
         dataIndex: 'semester',
         width: 90,
         fixed: 'left',
-        render: v => <span style={{ fontSize: 12 }}>{v || '—'}</span>,
+        render: (v, r) => {
+          const w = consistencyWarnings.get(r.id)
+          return <span style={{ display: 'inline-flex', alignItems: 'center' }}>{renderField('semester', r)}{w?.semester && warnIcon(w.semester)}</span>
+        },
       },
       {
         title: 'Year Level',
         dataIndex: 'curriculum_year_level',
         width: 90,
         align: 'center',
-        render: v => <span style={{ fontSize: 12 }}>{v || '—'}</span>,
+        render: (v, r) => {
+          const w = consistencyWarnings.get(r.id)
+          return <span style={{ display: 'inline-flex', alignItems: 'center' }}>{renderField('curriculum_year_level', r)}{w?.yearLevel && warnIcon(w.yearLevel)}</span>
+        },
       },
       {
         title: 'Amount',
         dataIndex: 'amount',
         width: 120,
         align: 'right',
-        render: v => <span style={{ fontSize: 12, fontWeight: 600, color: v ? '#16a34a' : '#bfbfbf' }}>{fmtCurrency(v)}</span>,
-      },
-      {
-        title: 'Payment Status',
-        key: 'paymentStatus',
-        width: 90,
-        align: 'center',
-        render: (_, r) => {
-          const paid = r.lddap_no && r.lddap_no.trim()
-          return <Tag color={paid ? 'green' : 'orange'} style={{ fontSize: 11, margin: 0 }}>{paid ? 'Paid' : 'Unpaid'}</Tag>
+        render: (v, r) => {
+          if (editingRow === r.id && canEditDisbursement(record, r)) {
+            return renderField('amount', r)
+          }
+          return <span style={{ fontSize: 12, fontWeight: 600, color: v ? '#16a34a' : '#bfbfbf' }}>{fmtCurrency(v)}</span>
         },
       },
       {
@@ -985,6 +1117,16 @@ export default function StudentsIndex() {
         width: 200,
         ellipsis: true,
         render: (v, r) => renderField('remarks', r),
+      },
+      {
+        title: 'Payment Status',
+        key: 'paymentStatus',
+        width: 130,
+        align: 'center',
+        render: (_, r) => {
+          const paid = r.lddap_no && r.lddap_no.trim()
+          return <Tag color={paid ? 'green' : 'orange'} style={{ fontSize: 11, margin: 0 }}>{paid ? 'Paid' : 'Unpaid'}</Tag>
+        },
       },
       {
         title: '',
