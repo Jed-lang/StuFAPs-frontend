@@ -817,6 +817,16 @@ export default function StudentsIndex() {
         }
       })
 
+      // ATM auto-copy: if mode is ATM, set account_check_no to atm_account_no
+      const effectiveMode = (payload.mode_of_payment ?? disbRecord.mode_of_payment ?? '').toUpperCase()
+      if (effectiveMode === 'ATM') {
+        const atmAcct = payload.atm_account_no ?? disbRecord.atm_account_no ?? ''
+        if (atmAcct && atmAcct !== (disbRecord.account_check_no ?? '')) {
+          payload.account_check_no = atmAcct
+          hasChanges = true
+        }
+      }
+
       if (!hasChanges) {
         setEditingRow(null)
         return
@@ -956,7 +966,13 @@ export default function StudentsIndex() {
               size="small"
               style={{ width: '100%', fontSize: 12 }}
               value={val || undefined}
-              onChange={(v) => setEditingRowValues(prev => ({ ...prev, [field]: v || '' }))}
+              onChange={(v) => setEditingRowValues(prev => {
+                const next = { ...prev, [field]: v || '' }
+                if ((v || '').toUpperCase() === 'ATM') {
+                  next.account_check_no = prev.atm_account_no || r.atm_account_no || ''
+                }
+                return next
+              })}
               placeholder="Select"
               allowClear
             >
@@ -971,7 +987,13 @@ export default function StudentsIndex() {
             size="small"
             style={{ fontSize: 12 }}
             value={val}
-            onChange={(e) => setEditingRowValues(prev => ({ ...prev, [field]: e.target.value }))}
+            onChange={(e) => setEditingRowValues(prev => {
+              const next = { ...prev, [field]: e.target.value }
+              if (field === 'atm_account_no' && (prev.mode_of_payment || r.mode_of_payment || '').toUpperCase() === 'ATM') {
+                next.account_check_no = e.target.value
+              }
+              return next
+            })}
             onPressEnter={() => handleSaveRow(record, r)}
             onKeyDown={(e) => { if (e.key === 'Escape') setEditingRow(null) }}
           />
@@ -1096,7 +1118,11 @@ export default function StudentsIndex() {
         dataIndex: 'account_check_no',
         width: 150,
         ellipsis: true,
-        render: v => <span style={{ fontSize: 12, color: '#8c8c8c' }}>{v || '—'}</span>,
+        render: (v, r) => {
+          const isAtm = (r.mode_of_payment || '').toUpperCase() === 'ATM'
+          const display = isAtm ? (r.atm_account_no || '—') : (v || '—')
+          return <span style={{ fontSize: 12, color: '#8c8c8c' }}>{display}</span>
+        },
       },
       {
         title: 'LDDAP No.',

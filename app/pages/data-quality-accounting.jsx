@@ -9,7 +9,7 @@ import { useRealtime } from '../lib/useRealtime'
 const { Title, Text } = Typography
 
 // ── Debounced Input: only syncs to parent on blur or Enter ──
-const EditableInput = memo(function EditableInput({ value, onChange, placeholder }) {
+const EditableInput = memo(function EditableInput({ value, onChange, placeholder, disabled }) {
   const [local, setLocal] = useState(value || '')
   const valueRef = useRef(value)
 
@@ -32,12 +32,13 @@ const EditableInput = memo(function EditableInput({ value, onChange, placeholder
       onBlur={commit}
       onPressEnter={commit}
       style={{ fontSize: 13 }}
+      disabled={disabled}
     />
   )
 })
 
 // ── DatePicker wrapper: commits immediately (no typing lag since it's a picker) ──
-const EditableDatePicker = memo(function EditableDatePicker({ value, onChange }) {
+const EditableDatePicker = memo(function EditableDatePicker({ value, onChange, disabled }) {
   return (
     <DatePicker
       size="small"
@@ -46,6 +47,7 @@ const EditableDatePicker = memo(function EditableDatePicker({ value, onChange })
       style={{ width: '100%', fontSize: 13 }}
       format="MM-DD-YYYY"
       placeholder="Pick date"
+      disabled={disabled}
     />
   )
 })
@@ -201,9 +203,14 @@ export default function DataQualityAccounting({ readOnly = false }) {
     try {
       const updates = ids.map(id => {
         const isVirtual = String(id).startsWith('v_')
+        const record = dataRef.current.find(r => r.id === (isVirtual ? id : Number(id)))
+        const edits = editedRef.current[id]
+        // For ATM records, auto-fill account_check_no from atm_account_no
+        const isAtm = (record?.mode_of_payment || '').toUpperCase() === 'ATM'
         return {
           id: isVirtual ? id : Number(id),
-          ...editedRef.current[id],
+          ...edits,
+          ...(isAtm && record?.atm_account_no ? { account_check_no: record.atm_account_no } : {}),
           ...(isVirtual ? { academic_year: academicYear, semester: semester } : {})
         }
       })
@@ -359,45 +366,70 @@ export default function DataQualityAccounting({ readOnly = false }) {
       render: (val) => <Text style={{ fontSize: 13 }}>{val || '—'}</Text>,
     },
     {
+      title: 'Mode of Payment',
+      dataIndex: 'mode_of_payment',
+      width: 130,
+      render: (val) => <Text style={{ fontSize: 13 }}>{val || '—'}</Text>,
+    },
+    {
+      title: 'ATM Account No.',
+      dataIndex: 'atm_account_no',
+      width: 150,
+      render: (val) => <Text style={{ fontSize: 13 }}>{val || '—'}</Text>,
+    },
+    {
       title: 'Voucher No.',
       key: 'voucher_no',
       width: 160,
-      render: (_, record) => readOnly
-        ? <Text style={{ fontSize: 13 }}>{record.voucher_no || '—'}</Text>
-        : (
+      render: (_, record) => {
+        if (readOnly) return <Text style={{ fontSize: 13 }}>{record.voucher_no || '—'}</Text>
+        const locked = !record.voucher_tracking_no
+        return (
           <EditableInput
             value={record.voucher_no}
-            placeholder="Enter voucher no."
+            placeholder={locked ? 'Needs tracking no.' : 'Enter voucher no.'}
             onChange={(val) => handleFieldChange(record.id, 'voucher_no', val)}
+            disabled={locked}
           />
-        ),
+        )
+      },
     },
     {
       title: 'Voucher Date',
       key: 'voucher_date',
       width: 170,
-      render: (_, record) => readOnly
-        ? <Text style={{ fontSize: 13 }}>{record.voucher_date || '—'}</Text>
-        : (
+      render: (_, record) => {
+        if (readOnly) return <Text style={{ fontSize: 13 }}>{record.voucher_date || '—'}</Text>
+        const locked = !record.voucher_tracking_no
+        return (
           <EditableDatePicker
             value={record.voucher_date}
             onChange={(val) => handleFieldChange(record.id, 'voucher_date', val)}
+            disabled={locked}
           />
-        ),
+        )
+      },
     },
     {
       title: 'Account/Check No.',
       key: 'account_check_no',
       width: 160,
-      render: (_, record) => readOnly
-        ? <Text style={{ fontSize: 13 }}>{record.account_check_no || '—'}</Text>
-        : (
+      render: (_, record) => {
+        const isAtm = (record.mode_of_payment || '').toUpperCase() === 'ATM'
+        const displayValue = isAtm ? (record.atm_account_no || '—') : (record.account_check_no || '—')
+        if (readOnly || isAtm) {
+          return <Text style={{ fontSize: 13 }}>{displayValue}</Text>
+        }
+        const locked = !record.voucher_tracking_no
+        return (
           <EditableInput
             value={record.account_check_no}
-            placeholder="Enter check no."
+            placeholder={locked ? 'Needs tracking no.' : 'Enter check no.'}
             onChange={(val) => handleFieldChange(record.id, 'account_check_no', val)}
+            disabled={locked}
           />
-        ),
+        )
+      },
     },
     {
       title: 'Status',
@@ -626,7 +658,7 @@ export default function DataQualityAccounting({ readOnly = false }) {
                   fetchData(1, size)
                 },
               }}
-              scroll={{ x: 1500 }}
+              scroll={{ x: 1800 }}
               size="small"
               bordered
               style={{ background: '#fff', borderRadius: 8 }}

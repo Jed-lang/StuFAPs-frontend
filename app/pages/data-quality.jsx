@@ -66,6 +66,7 @@ const fieldLabels = {
   mode_of_payment: 'Mode of Payment',
   atm_account_no: 'ATM Account No.',
   date_process: 'Date Processed',
+  amount: 'Amount',
 }
 
 const PAGE_SIZE = 15

@@ -297,6 +297,14 @@ export default function StudentDetails() {
         disbursementForm.validateFields(['curriculum_year_level']).catch(() => {})
       }
     }
+    // ATM auto-copy: sync account_check_no when mode or atm_account_no changes
+    if (changed.mode_of_payment !== undefined || changed.atm_account_no !== undefined) {
+      const mode = changed.mode_of_payment ?? disbursementForm.getFieldValue('mode_of_payment')
+      const atm = changed.atm_account_no ?? disbursementForm.getFieldValue('atm_account_no')
+      if ((mode || '').toUpperCase() === 'ATM' && atm) {
+        disbursementForm.setFieldValue('account_check_no', atm)
+      }
+    }
   }
 
   // ── Derived dropdown options from reference data ──
@@ -701,6 +709,11 @@ export default function StudentDetails() {
         student_seq: values.student_seq || student?.seq,
       }
 
+      // ATM auto-copy: if mode is ATM, set account_check_no to atm_account_no
+      if ((formattedData.mode_of_payment || '').toUpperCase() === 'ATM' && formattedData.atm_account_no) {
+        formattedData.account_check_no = formattedData.atm_account_no
+      }
+
       // Include version for optimistic concurrency on edits
       if (disbursementModal.mode === 'edit' && disbursementModal.record?.version !== undefined) {
         formattedData.version = disbursementModal.record.version
@@ -741,7 +754,7 @@ export default function StudentDetails() {
   }
 
   // StuFAPs-owned disbursement fields that should be complete
-  const STUFAPS_REQUIRED_DISB_FIELDS = ['sub_aro', 'nta', 'fund_source', 'voucher_tracking_no', 'mode_of_payment', 'atm_account_no', 'date_process']
+  const STUFAPS_REQUIRED_DISB_FIELDS = ['sub_aro', 'nta', 'fund_source', 'voucher_tracking_no', 'mode_of_payment', 'atm_account_no', 'date_process', 'amount']
 
   const getDisbMissingCount = (record) => {
     return STUFAPS_REQUIRED_DISB_FIELDS.filter(f => !record[f] || record[f] === '').length
@@ -768,36 +781,38 @@ export default function StudentDetails() {
     <div style={{ padding: '8px 12px' }}>
       <Row gutter={[32, 4]}>
         {/* StuFAPs Fields */}
-        <Col span={8}>
+        <Col span={12}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10 }}>
             <div style={{ width: 3, height: 14, background: '#1677ff', borderRadius: 2 }} />
             <Text strong style={{ fontSize: 12, color: '#1677ff', textTransform: 'uppercase', letterSpacing: 0.5 }}>StuFAPs</Text>
           </div>
-          <DetailItem label="SUB-ARO" value={record.sub_aro} warn />
-          <DetailItem label="NTA" value={record.nta} warn />
-          <DetailItem label="Fund Source" value={record.fund_source} warn />
-          <DetailItem label="Voucher Tracking No." value={record.voucher_tracking_no} warn />
-          <DetailItem label="Mode of Payment" value={record.mode_of_payment} warn />
-          <DetailItem label="ATM Account No." value={record.atm_account_no} warn />
-          <DetailItem label="Date Process" value={formatDate(record.date_process)} warn />
+          <Row gutter={[16, 0]}>
+            <Col span={12}><DetailItem label="SUB-ARO" value={record.sub_aro} warn /></Col>
+            <Col span={12}><DetailItem label="NTA" value={record.nta} warn /></Col>
+            <Col span={12}><DetailItem label="Fund Source" value={record.fund_source} warn /></Col>
+            <Col span={12}><DetailItem label="Voucher Tracking No." value={record.voucher_tracking_no} warn /></Col>
+            <Col span={12}><DetailItem label="Mode of Payment" value={record.mode_of_payment} warn /></Col>
+            <Col span={12}><DetailItem label="ATM Account No." value={record.atm_account_no} warn /></Col>
+            <Col span={12}><DetailItem label="Date Process" value={formatDate(record.date_process)} warn /></Col>
+            <Col span={12}><DetailItem label="Amount" value={formatCurrency(record.amount)} warn /></Col>
+          </Row>
         </Col>
         {/* Accounting Fields */}
-        <Col span={8}>
+        <Col span={6}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10 }}>
             <div style={{ width: 3, height: 14, background: '#722ed1', borderRadius: 2 }} />
             <Text strong style={{ fontSize: 12, color: '#722ed1', textTransform: 'uppercase', letterSpacing: 0.5 }}>Accounting</Text>
           </div>
           <DetailItem label="Voucher No." value={record.voucher_no} />
           <DetailItem label="Voucher Date" value={formatDate(record.voucher_date)} />
-          <DetailItem label="Account/Check No." value={record.account_check_no} />
+          <DetailItem label="Account/Check No." value={(record.mode_of_payment || '').toUpperCase() === 'ATM' ? (record.atm_account_no || record.account_check_no) : record.account_check_no} />
         </Col>
         {/* Cashier Fields */}
-        <Col span={8}>
+        <Col span={6}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10 }}>
             <div style={{ width: 3, height: 14, background: '#389e0d', borderRadius: 2 }} />
             <Text strong style={{ fontSize: 12, color: '#389e0d', textTransform: 'uppercase', letterSpacing: 0.5 }}>Cashier</Text>
           </div>
-          <DetailItem label="Amount" value={formatCurrency(record.amount)} />
           <DetailItem label="LDDAP No." value={record.lddap_no} />
           <DetailItem label="Disbursement Date" value={formatDate(record.disbursement_date)} />
         </Col>
@@ -1455,6 +1470,11 @@ export default function StudentDetails() {
                   />
                 </Form.Item>
               </Col>
+              <Col span={8}>
+                <Form.Item name="amount" label="Amount">
+                  <Input type="number" prefix="₱" placeholder="0.00" />
+                </Form.Item>
+              </Col>
             </Row>
           </div>
 
@@ -1497,11 +1517,6 @@ export default function StudentDetails() {
               <Tag style={{ marginLeft: 'auto', fontSize: 11 }}>Read Only</Tag>
             </div>
             <Row gutter={16}>
-              <Col span={8}>
-                <Form.Item name="amount" label="Amount">
-                  <Input type="number" prefix="₱" placeholder="0.00" disabled style={{ color: '#595959', background: '#f5f5f5' }} />
-                </Form.Item>
-              </Col>
               <Col span={8}>
                 <Form.Item name="lddap_no" label="LDDAP No.">
                   <Input disabled style={{ color: '#595959', background: '#f5f5f5' }} />
