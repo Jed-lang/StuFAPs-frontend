@@ -9,7 +9,7 @@ import { useRealtime } from '../lib/useRealtime'
 const { Title, Text } = Typography
 
 // ── Debounced text input — syncs on blur / Enter ──
-const EditableInput = memo(function EditableInput({ value, onChange, placeholder }) {
+const EditableInput = memo(function EditableInput({ value, onChange, placeholder, disabled }) {
   const [local, setLocal] = useState(value || '')
   const valueRef = useRef(value)
 
@@ -31,12 +31,13 @@ const EditableInput = memo(function EditableInput({ value, onChange, placeholder
       onBlur={commit}
       onPressEnter={commit}
       style={{ fontSize: 13 }}
+      disabled={disabled}
     />
   )
 })
 
 // ── DatePicker wrapper — commits immediately ──
-const EditableDatePicker = memo(function EditableDatePicker({ value, onChange }) {
+const EditableDatePicker = memo(function EditableDatePicker({ value, onChange, disabled }) {
   return (
     <DatePicker
       size="small"
@@ -45,6 +46,7 @@ const EditableDatePicker = memo(function EditableDatePicker({ value, onChange })
       style={{ width: '100%', fontSize: 13 }}
       format="MM-DD-YYYY"
       placeholder="Pick date"
+      disabled={disabled}
     />
   )
 })
@@ -334,28 +336,34 @@ export default function DataQualityCashier({ readOnly = false }) {
       title: 'LDDAP No.',
       key: 'lddap_no',
       width: 160,
-      render: (_, record) => readOnly
-        ? <Text style={{ fontSize: 13 }}>{record.lddap_no || '—'}</Text>
-        : (
+      render: (_, record) => {
+        if (readOnly) return <Text style={{ fontSize: 13 }}>{record.lddap_no || '—'}</Text>
+        const locked = !record.voucher_no || !record.account_check_no
+        return (
           <EditableInput
             value={record.lddap_no}
-            placeholder="Enter LDDAP no."
+            placeholder={locked ? 'Needs voucher & acct' : 'Enter LDDAP no.'}
             onChange={(val) => handleFieldChange(record.id, 'lddap_no', val)}
+            disabled={locked}
           />
-        ),
+        )
+      },
     },
     {
       title: 'Disbursement Date',
       key: 'disbursement_date',
       width: 170,
-      render: (_, record) => readOnly
-        ? <Text style={{ fontSize: 13 }}>{record.disbursement_date || '—'}</Text>
-        : (
+      render: (_, record) => {
+        if (readOnly) return <Text style={{ fontSize: 13 }}>{record.disbursement_date || '—'}</Text>
+        const locked = !record.voucher_no || !record.account_check_no
+        return (
           <EditableDatePicker
             value={record.disbursement_date}
             onChange={(val) => handleFieldChange(record.id, 'disbursement_date', val)}
+            disabled={locked}
           />
-        ),
+        )
+      },
     },
     {
       title: 'Status',
