@@ -29,6 +29,7 @@ const CODE_LABELS = {
   FULLPESFA: 'Full PESFA', HALFPESFA: 'Half PESFA',
   FULLPESFAGAD: 'Full PESFA-GAD', HALFPESFAGAD: 'Half PESFA-GAD',
   FSSPESTAT: 'FSSP-ESTAT (Full)', HSSPESTAT: 'HSSP-ESTAT (Half)',
+  FULLESTAT: 'FULL-ESTAT (Full)', HALFESTAT: 'HALF-ESTAT (Half)',
   COSCHO: 'CoScho', MSRS: 'MSRS', SIDASGP: 'SIDA-SGP',
   ACEFGIAHEP: 'ACEF-GIAHEP', MTPSP: 'MTP-SP', SMART: 'SMART', SNPLP: 'SNPLP',
 }
@@ -36,7 +37,7 @@ const CODE_LABELS = {
 /* ── Program definitions ── */
 const PROGRAMS = [
   { key: 'cmsp', label: 'CMSP', fullName: 'CHED Merit Scholarship Program', link: '/financial_assistance/cmsp', codes: ['FULLSSP', 'HALFSSP', 'HALFSSPGAD', 'FULLSSPGAD', 'FULLPESFA', 'HALFPESFA', 'HALFPESFAGAD', 'FULLPESFAGAD'], color: '#1890ff' },
-  { key: 'estatistikolar', label: 'Estatistikolar', fullName: 'CHED Scholarship for Future Statisticians', link: '/financial_assistance/estatistikolar', codes: ['ESTATISTIKOLAR', 'FSSP-ESTAT', 'HSSP-ESTAT', 'FULLESTAT', 'HALFESTAT'], slotCodes: ['FSSP-ESTAT', 'HSSP-ESTAT'], color: '#722ed1' },
+  { key: 'estatistikolar', label: 'Estatistikolar', fullName: 'CHED Scholarship for Future Statisticians', link: '/financial_assistance/estatistikolar', codes: ['ESTATISTIKOLAR', 'FSSP-ESTAT', 'HSSP-ESTAT', 'FULL-ESTAT', 'HALF-ESTAT', 'FULL-E', 'HALF-E', 'FULLESTAT', 'HALFESTAT', 'FULL ESTATISTIKOLAR', 'HALF ESTATISTIKOLAR'], slotCodes: ['FSSP-ESTAT', 'HSSP-ESTAT', 'FULL-ESTAT', 'HALF-ESTAT', 'FULL-E', 'HALF-E'], color: '#722ed1' },
   { key: 'coscho', label: 'CoScho', fullName: 'Scholarship Program for Coconut Farmers and their Families', link: '/financial_assistance/CoScho', codes: ['COSCHO'], color: '#13c2c2' },
   { key: 'msrs', label: 'MSRS', fullName: 'Medical Scholarship and Return Service', link: '/financial_assistance/msrs', codes: ['MSRS'], color: '#eb2f96' },
   { key: 'sida_sgp', label: 'SIDA-SGP', fullName: 'Scholarship for Children and Dependents of Sugarcane Industry Workers and Small Sugarcane Farmers', link: '/financial_assistance/Sida_Sgp', codes: ['SIDASGP'], color: '#fa8c16' },
