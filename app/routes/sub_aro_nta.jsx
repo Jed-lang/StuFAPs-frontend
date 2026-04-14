@@ -1039,7 +1039,7 @@ export default function SUB_ARO_NTA() {
                                               </div>
                                             </div>
 
-                                            {/* SubAro/NTA Gateway History */}
+                                            {/* SubAro/NTA Gateway History (Combined with Previous NTA data) */}
                                             {(() => {
                                               const diffs = getSubAroDifferences(item, item.sub_aro_id, f.id)
                                               if (!diffs.hasAllocation) return null
@@ -1047,6 +1047,27 @@ export default function SUB_ARO_NTA() {
                                               const { allocation, actualObligation, totalAllocatedByPrev, remaining } = diffs
                                               const subAroFile = subAroFiles.find(s => s.id === item.sub_aro_id)
                                               const subAroName = subAroFile ? `CHEDRO IV-${subAroFile.yearsuffix}-${subAroFile.number_count}` : item.sub_aro_reference
+
+                                              // Get previous NTA data
+                                              const ntaFiles = uploadedFiles
+                                                .filter(file => file.filetype === 'NTA' && file.assignments?.length > 0)
+                                                .sort((a, b) => {
+                                                  const dateA = new Date(a.upload_date || a.created_at)
+                                                  const dateB = new Date(b.upload_date || b.created_at)
+                                                  return dateA - dateB
+                                                })
+
+                                              const currentNtaIndex = ntaFiles.findIndex(nta => nta.id === f.id)
+                                              const hasPreviousNta = currentNtaIndex > 0
+                                              const previousNta = hasPreviousNta ? ntaFiles[currentNtaIndex - 1] : null
+                                              const prevFy = previousNta ? fiscalYears.find(y => y.year_suffix === previousNta.yearsuffix) : null
+                                              const prevNtaName = previousNta ? `NTA-${prevFy?.fiscal_year || '????'}-${previousNta.number_count}` : null
+                                              const prevTotalActualObligation = previousNta ? previousNta.assignments?.reduce((sum, item) => sum + (parseFloat(item.actual_obligation || 0)), 0) || 0 : 0
+                                              const prevTotalDisbursed = previousNta ? previousNta.assignments?.reduce((sum, item) => sum + (parseFloat(item.disbursed || 0)), 0) || 0 : 0
+                                              const prevRemainingBalance = previousNta ? Math.max(prevTotalActualObligation - prevTotalDisbursed, 0) : 0
+                                              const prevTotalGrantees = previousNta ? previousNta.assignments?.reduce((sum, item) => sum + (parseInt(item.number_of_grantees || 0)), 0) || 0 : 0
+                                              const prevTotalGranted = previousNta ? previousNta.assignments?.reduce((sum, item) => sum + (parseInt(item.granted_count || 0)), 0) || 0 : 0
+                                              const prevUndisbursedCount = previousNta ? Math.max(prevTotalGrantees - prevTotalGranted, 0) : 0
 
                                               return (
                                                 <div style={{ padding: '8px 12px', background: '#EEF2FF', borderTop: '1px solid #C7D2FE', display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -1076,6 +1097,30 @@ export default function SUB_ARO_NTA() {
                                                       <strong style={{ color: '#16A34A', fontSize: 11 }}>₱{remaining.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
                                                       <span style={{ color: '#15803D', fontSize: 9 }}>available for new NTA allocation</span>
                                                     </div>
+
+                                                    {/* Previous NTA Summary Data - included in gateway history */}
+                                                    {hasPreviousNta && (
+                                                      <>
+                                                        <div style={{ fontSize: 10, padding: '8px', background: '#FFFFFF', borderRadius: 4, border: '1px dashed #C7D2FE', marginTop: 4, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                                                          <div>
+                                                            <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 2 }}>Previous NTA Total Obligation</Text>
+                                                            <Text strong style={{ fontSize: 11, color: '#DC2626' }}>₱{prevTotalActualObligation.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
+                                                          </div>
+                                                          <div>
+                                                            <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 2 }}>Disbursed</Text>
+                                                            <Text strong style={{ fontSize: 11, color: '#10B981' }}>₱{prevTotalDisbursed.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
+                                                          </div>
+                                                          <div>
+                                                            <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 2 }}>Grantees / Granted</Text>
+                                                            <Text strong style={{ fontSize: 11, color: '#7C3AED' }}>{prevTotalGranted} / {prevTotalGrantees}</Text>
+                                                          </div>
+                                                          <div>
+                                                            <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 2 }}>Undisbursed Count</Text>
+                                                            <Text strong style={{ fontSize: 11, color: '#DC2626' }}>{prevUndisbursedCount}</Text>
+                                                          </div>
+                                                        </div>
+                                                      </>
+                                                    )}
                                                   </div>
                                                 </div>
                                               )
@@ -1157,64 +1202,6 @@ export default function SUB_ARO_NTA() {
                                       </div>
                                     </div>
 
-                                    {/* Previous NTA Allocation Section */}
-                                    {(() => {
-                                      // Find if this NTA has any SubAro allocations from a previous NTA
-                                      const ntaFiles = uploadedFiles
-                                        .filter(file => file.filetype === 'NTA' && file.assignments?.length > 0)
-                                        .sort((a, b) => {
-                                          const dateA = new Date(a.upload_date || a.created_at)
-                                          const dateB = new Date(b.upload_date || b.created_at)
-                                          return dateA - dateB
-                                        })
-
-                                      const currentNtaIndex = ntaFiles.findIndex(nta => nta.id === f.id)
-                                      if (currentNtaIndex <= 0) return null
-
-                                      const previousNta = ntaFiles[currentNtaIndex - 1]
-                                      const prevFy = fiscalYears.find(y => y.year_suffix === previousNta.yearsuffix)
-                                      const prevNtaName = `NTA-${prevFy?.fiscal_year || '????'}-${previousNta.number_count}`
-                                      const prevTotalActualObligation = previousNta.assignments?.reduce((sum, item) => sum + (parseFloat(item.actual_obligation || 0)), 0) || 0
-                                      const prevTotalDisbursed = previousNta.assignments?.reduce((sum, item) => sum + (parseFloat(item.disbursed || 0)), 0) || 0
-                                      const prevRemainingBalance = Math.max(prevTotalActualObligation - prevTotalDisbursed, 0)
-                                      const prevTotalGrantees = previousNta.assignments?.reduce((sum, item) => sum + (parseInt(item.number_of_grantees || 0)), 0) || 0
-                                      const prevTotalGranted = previousNta.assignments?.reduce((sum, item) => sum + (parseInt(item.granted_count || 0)), 0) || 0
-                                      const prevUndisbursedCount = Math.max(prevTotalGrantees - prevTotalGranted, 0)
-
-                                      return (
-                                        <div style={{ padding: '12px', background: '#EEF2FF', borderRadius: 4, border: '1px solid #C7D2FE', marginBottom: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                                          <Text type="secondary" style={{ fontSize: 10, fontWeight: 600, color: '#4F46E5' }}>📊 Previous NTA Allocation</Text>
-                                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
-                                            <div style={{ fontSize: 10 }}>
-                                              <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 2 }}>Previous NTA</Text>
-                                              <Text strong style={{ fontSize: 11, color: '#4F46E5' }}>{prevNtaName}</Text>
-                                            </div>
-                                            <div style={{ fontSize: 10 }}>
-                                              <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 2 }}>Total Obligation</Text>
-                                              <Text strong style={{ fontSize: 11, color: '#DC2626' }}>₱{prevTotalActualObligation.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
-                                            </div>
-                                            <div style={{ fontSize: 10 }}>
-                                              <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 2 }}>Disbursed</Text>
-                                              <Text strong style={{ fontSize: 11, color: '#10B981' }}>₱{parseFloat(prevTotalDisbursed).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
-                                            </div>
-                                          </div>
-                                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12, paddingTop: 8, borderTop: '1px solid #C7D2FE' }}>
-                                            <div style={{ fontSize: 10 }}>
-                                              <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 2 }}>Remaining Balance</Text>
-                                              <Text strong style={{ fontSize: 11, color: '#F59E0B' }}>₱{prevRemainingBalance.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
-                                            </div>
-                                            <div style={{ fontSize: 10 }}>
-                                              <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 2 }}>Grantees / Granted</Text>
-                                              <Text strong style={{ fontSize: 11, color: '#7C3AED' }}>{prevTotalGranted} / {prevTotalGrantees}</Text>
-                                            </div>
-                                            <div style={{ fontSize: 10 }}>
-                                              <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 2 }}>Undisbursed Count</Text>
-                                              <Text strong style={{ fontSize: 11, color: '#DC2626' }}>{prevUndisbursedCount}</Text>
-                                            </div>
-                                          </div>
-                                        </div>
-                                      )
-                                    })()}
 
                                     {/* Balance Report Charts - Formal Style */}
                                     <div style={{ marginTop: 20, marginBottom: 16 }}>
