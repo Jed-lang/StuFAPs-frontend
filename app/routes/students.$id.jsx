@@ -252,8 +252,15 @@ export default function StudentDetails() {
   const [refreshTrigger, setRefreshTrigger] = useState(0)
   const [disbursementLoading, setDisbursementLoading] = useState(false)
 
-  // Reference data from JSON files (loaded on first edit)
+  // Reference data from database (loaded on first edit)
   const refData = useReferenceData(editMode)
+
+  // Pre-fetch programs when entering edit mode with existing UII
+  useEffect(() => {
+    if (editMode && formData?.uii && refData.fetchProgramsForUii) {
+      refData.fetchProgramsForUii(formData.uii)
+    }
+  }, [editMode, formData?.uii])
 
   // Year level helpers
   const YEAR_LEVELS = ['I', 'II', 'III', 'IV', 'V', 'VI']
@@ -372,7 +379,7 @@ export default function StudentDetails() {
 
   useRealtime(['Student', 'Disbursement'], () => setRefreshTrigger(prev => prev + 1))
 
-  const handleChange = (field, value) => {
+  const handleChange = async (field, value) => {
     const newFormData = { ...formData, [field]: value }
 
     // ── Institution changed: auto-fill UII, type, clear program fields ──
@@ -380,8 +387,8 @@ export default function StudentDetails() {
       const inst = refData.institutions.find(h => h.name === value)
       if (inst) {
         newFormData.uii = inst.uii
-        // Get institutional type from program offerings
-        const programs = refData.getProgramsForUii(inst.uii)
+        // Pre-fetch programs for this institution and get institutional type
+        const programs = await refData.fetchProgramsForUii(inst.uii)
         if (programs.length > 0) {
           const entry = refData.getProgramEntry(inst.uii, programs[0].program, null)
           newFormData.institutional_type = entry?.institutionalType || null

@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
+import { API_BASE } from './config'
 
 /**
  * Singleton cache — shared across all hook instances so data is only fetched once.
@@ -28,12 +29,13 @@ const normalizeUii = (uii) => String(uii || '').trim().replace(/^0+/, '') || '0'
 // ─── Hook ──────────────────────────────────────────────────────────────
 export function useReferenceData(editMode) {
   const [heiRaw, setHeiRaw] = useState(null)
-  const [programsRaw, setProgramsRaw] = useState(null)
   const [priorityRaw, setPriorityRaw] = useState(null)
-  const [psgcRaw, setPsgcRaw] = useState(null)
-  const [zipManila, setZipManila] = useState(null)
-  const [zipProvincial, setZipProvincial] = useState(null)
+  const [provincesRaw, setProvincesRaw] = useState(null)
   const loaded = useRef(false)
+
+  // Programs cache: uii → array of program entries (fetched on demand)
+  const programsCache = useRef(new Map())
+  const [programsCacheVersion, setProgramsCacheVersion] = useState(0)
 
   // Only fetch when edit mode is activated for the first time
   useEffect(() => {
@@ -41,25 +43,21 @@ export function useReferenceData(editMode) {
     loaded.current = true
 
     Promise.all([
-      loadJson('/data/HEI.json').then(setHeiRaw).catch(() => {}),
-      loadJson('/data/List_of_Program_Offerings.json').then(setProgramsRaw).catch(() => {}),
-      loadJson('/data/Priority_Code.json').then(setPriorityRaw).catch(() => {}),
-      loadJson('/data/PSGC.json').then(setPsgcRaw).catch(() => {}),
-      loadJson('/data/Zip_Code_Manila.json').then(setZipManila).catch(() => {}),
-      loadJson('/data/Zip_Code_Provincial.json').then(setZipProvincial).catch(() => {}),
+      loadJson(`${API_BASE}/reference/hei`).then(setHeiRaw).catch(() => {}),
+      loadJson(`${API_BASE}/reference/priority-codes`).then(setPriorityRaw).catch(() => {}),
+      loadJson(`${API_BASE}/reference/provinces`).then(setProvincesRaw).catch(() => {}),
     ])
   }, [editMode])
 
-  // ── HEI institutions (alphabetical) ──
+  // ── HEI institutions (already sorted by backend) ──
   const institutions = useMemo(() => {
     if (!heiRaw) return []
     return heiRaw
       .map(h => ({
-        uii: normalizeUii(h.UII),
-        name: (h['Name of Institution'] || '').trim(),
+        uii: normalizeUii(h.uii),
+        name: (h.name || '').trim(),
       }))
       .filter(h => h.name)
-      .sort((a, b) => a.name.localeCompare(b.name))
   }, [heiRaw])
 
   // Map UII → institution name for quick lookup
@@ -69,50 +67,54 @@ export function useReferenceData(editMode) {
     return m
   }, [institutions])
 
-  // ── Program offerings indexed by UII ──
-  const programsByUii = useMemo(() => {
-    if (!programsRaw) return new Map()
-    const m = new Map()
-    programsRaw.forEach(p => {
-      const uii = normalizeUii(p.UII)
-      if (!uii || uii === '0') return
-      if (!m.has(uii)) m.set(uii, [])
-      m.get(uii).push({
-        institutionName: (p['Name of Higher Education Institution'] || '').trim(),
-        institutionalType: (p['Institutional Type'] || '').trim(),
-        program: (p.Program || '').trim(),
-        major: (p['Major / Specialization'] || '').trim(),
-        authorityType: (p.GPR || '').trim(),
-        authorityNumber: (p['GP/GR No.'] || '').trim(),
-        series: (p.Series || '').trim(),
-      })
-    })
-    return m
-  }, [programsRaw])
+  // ── Fetch programs for a UII (on demand, cached) ──
+  const fetchProgramsForUii = async (uii) => {
+    if (!uii) return []
+    const normalized = normalizeUii(uii)
+    if (programsCache.current.has(normalized)) return programsCache.current.get(normalized)
 
-  // Get programs for a given UII (alphabetical)
+    try {
+      const data = await loadJson(`${API_BASE}/reference/programs?uii=${encodeURIComponent(uii)}`)
+      programsCache.current.set(normalized, data || [])
+      setProgramsCacheVersion(v => v + 1)
+      return data || []
+    } catch {
+      return []
+    }
+  }
+
+  // Get programs for a given UII (synchronous from cache, returns empty if not yet loaded)
   const getProgramsForUii = (uii) => {
     if (!uii) return []
-    const entries = programsByUii.get(normalizeUii(uii)) || []
-    // Unique program names, sorted
-    const seen = new Set()
-    return entries
-      .filter(e => { if (!e.program || seen.has(e.program)) return false; seen.add(e.program); return true })
-      .sort((a, b) => a.program.localeCompare(b.program))
+    const normalized = normalizeUii(uii)
+    const cached = programsCache.current.get(normalized)
+    if (cached) {
+      // Unique program names, sorted
+      const seen = new Set()
+      return cached
+        .filter(e => { if (!e.program || seen.has(e.program)) return false; seen.add(e.program); return true })
+        .sort((a, b) => a.program.localeCompare(b.program))
+    }
+    // Trigger async fetch
+    fetchProgramsForUii(uii)
+    return []
   }
 
   // Get majors for a given UII + program (alphabetical)
   const getMajorsForProgram = (uii, program) => {
     if (!uii || !program) return []
-    const entries = (programsByUii.get(normalizeUii(uii)) || [])
-      .filter(e => e.program === program && e.major && e.major !== '-')
+    const normalized = normalizeUii(uii)
+    const cached = programsCache.current.get(normalized) || []
+    const entries = cached
+      .filter(e => e.program === program && e.major && e.major !== '-' && e.major !== '')
     return uniqSort(entries.map(e => e.major))
   }
 
   // Get the full program entry (authority info etc.)
   const getProgramEntry = (uii, program, major) => {
     if (!uii || !program) return null
-    const entries = programsByUii.get(normalizeUii(uii)) || []
+    const normalized = normalizeUii(uii)
+    const entries = programsCache.current.get(normalized) || []
     // Try exact match with major first
     if (major && major !== '-') {
       const match = entries.find(e => e.program === program && e.major === major)
@@ -127,14 +129,13 @@ export function useReferenceData(editMode) {
     if (!priorityRaw) return new Map()
     const m = new Map()
     priorityRaw.forEach(p => {
-      const name = (p['PROGRAM NAME'] || '').trim()
+      const name = (p.program_name || '').trim()
       if (!name) return
-      // Use first match (there can be duplicates)
       if (!m.has(name)) {
         m.set(name, {
-          code: (p.CODE || '').trim(),
-          psced: (p.PSCED || '').trim(),
-          discipline: (p['PROGRAM DISCIPLINE '] || p['PROGRAM DISCIPLINE'] || '').trim(),
+          code: (p.code || '').trim(),
+          psced: (p.psced || '').trim(),
+          discipline: (p.program_discipline || '').trim(),
         })
       }
     })
@@ -145,93 +146,79 @@ export function useReferenceData(editMode) {
     return priorityByProgram.get(programName) || null
   }
 
-  // ── PSGC hierarchy ──
-  const psgcData = useMemo(() => {
-    if (!psgcRaw) return { provinces: [], municipalitiesByProvince: new Map(), brgyByMunicipality: new Map(), psgcMap: new Map() }
+  // ── PSGC hierarchy (provinces loaded at init, rest on demand) ──
+  const getProvinces = () => {
+    if (!provincesRaw) return []
+    return provincesRaw
+  }
 
-    const provinces = []
-    const municipalitiesByProvince = new Map()
-    const brgyByMunicipality = new Map()
-    const psgcMap = new Map() // name → psgc code
-
-    psgcRaw.forEach(entry => {
-      const name = (entry.Name || '').trim()
-      const psgc = (entry['10-digit PSGC'] || '').trim()
-      const level = (entry['Geographic Level '] || entry['Geographic Level'] || '').trim().toLowerCase()
-
-      if (level.startsWith('province')) {
-        provinces.push({ name, psgc })
-      } else if (level.startsWith('city') || level.startsWith('municipality')) {
-        // Determine parent province from PSGC code (first 3 digits after removing region digit)
-        // Province PSGC: XX0000000, Municipality: XXXXX0000
-        const provCode = psgc.slice(0, 3) + '000000'
-        // Find the exact province code by matching first 3 chars
-        const provKey = psgc.slice(0, 3)
-        if (!municipalitiesByProvince.has(provKey)) municipalitiesByProvince.set(provKey, [])
-        municipalitiesByProvince.get(provKey).push({ name, psgc })
-      } else if (level.startsWith('barangay')) {
-        // Parent municipality from PSGC (first 6 digits)
-        const munKey = psgc.slice(0, 6)
-        if (!brgyByMunicipality.has(munKey)) brgyByMunicipality.set(munKey, [])
-        brgyByMunicipality.get(munKey).push({ name, psgc })
-      }
-
-      psgcMap.set(name.toLowerCase(), psgc)
-    })
-
-    // Sort all lists alphabetically
-    provinces.sort((a, b) => a.name.localeCompare(b.name))
-    municipalitiesByProvince.forEach(v => v.sort((a, b) => a.name.localeCompare(b.name)))
-    brgyByMunicipality.forEach(v => v.sort((a, b) => a.name.localeCompare(b.name)))
-
-    return { provinces, municipalitiesByProvince, brgyByMunicipality, psgcMap }
-  }, [psgcRaw])
-
-  const getProvinces = () => psgcData.provinces
+  const municipalitiesCache = useRef(new Map())
+  const [munCacheVersion, setMunCacheVersion] = useState(0)
 
   const getMunicipalities = (provincePsgc) => {
     if (!provincePsgc) return []
     const key = String(provincePsgc).slice(0, 3)
-    return psgcData.municipalitiesByProvince.get(key) || []
+    const cached = municipalitiesCache.current.get(key)
+    if (cached) return cached
+
+    // Trigger async fetch
+    loadJson(`${API_BASE}/reference/municipalities?province_psgc=${encodeURIComponent(provincePsgc)}`)
+      .then(data => {
+        municipalitiesCache.current.set(key, data || [])
+        setMunCacheVersion(v => v + 1)
+      })
+      .catch(() => {})
+    return []
   }
+
+  const barangaysCache = useRef(new Map())
+  const [brgyCacheVersion, setBrgyCacheVersion] = useState(0)
 
   const getBarangays = (municipalityPsgc) => {
     if (!municipalityPsgc) return []
     const key = String(municipalityPsgc).slice(0, 6)
-    return psgcData.brgyByMunicipality.get(key) || []
+    const cached = barangaysCache.current.get(key)
+    if (cached) return cached
+
+    // Trigger async fetch
+    loadJson(`${API_BASE}/reference/barangays?municipality_psgc=${encodeURIComponent(municipalityPsgc)}`)
+      .then(data => {
+        barangaysCache.current.set(key, data || [])
+        setBrgyCacheVersion(v => v + 1)
+      })
+      .catch(() => {})
+    return []
   }
 
-  // ── ZIP codes ──
-  const zipLookup = useMemo(() => {
-    const m = new Map() // "province|municipality" → zip code
-    if (zipProvincial) {
-      zipProvincial.forEach(z => {
-        const key = `${(z.Province || '').trim().toLowerCase()}|${(z['City/Municipality'] || '').trim().toLowerCase()}`
-        m.set(key, (z['ZIP Code'] || '').trim())
-      })
-    }
-    if (zipManila) {
-      zipManila.forEach(z => {
-        const key = `manila|${(z['Barangay/District'] || z.City || '').trim().toLowerCase()}`
-        m.set(key, (z['ZIP Code'] || '').trim())
-      })
-    }
-    return m
-  }, [zipProvincial, zipManila])
+  // ── ZIP codes (on demand) ──
+  const zipCache = useRef(new Map())
 
   const getZipCode = (province, municipality) => {
     if (!province || !municipality) return null
     const key = `${province.trim().toLowerCase()}|${municipality.trim().toLowerCase()}`
-    return zipLookup.get(key) || null
+    const cached = zipCache.current.get(key)
+    if (cached !== undefined) return cached
+
+    // Trigger async fetch
+    fetch(`${API_BASE}/reference/zip-code?province=${encodeURIComponent(province)}&municipality=${encodeURIComponent(municipality)}`)
+      .then(r => r.json())
+      .then(data => {
+        zipCache.current.set(key, data.zip_code || null)
+      })
+      .catch(() => {
+        zipCache.current.set(key, null)
+      })
+    return null
   }
 
   return {
     // Loading state
-    isLoaded: !!(heiRaw && programsRaw && psgcRaw),
+    isLoaded: !!(heiRaw && priorityRaw && provincesRaw),
     // Institutions
     institutions,
     heiByUii,
     // Programs
+    fetchProgramsForUii,
     getProgramsForUii,
     getMajorsForProgram,
     getProgramEntry,

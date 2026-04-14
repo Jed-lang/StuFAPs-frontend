@@ -55,6 +55,7 @@ export default function Voucher() {
   const [semester, setSemester] = useState('')
   const [customAmount, setCustomAmount] = useState(null)
   const [firstTimer, setFirstTimer] = useState(false)
+  const [acefType, setAcefType] = useState('')
 
   const [availableStudents, setAvailableStudents] = useState([])
   const [selectedStudents, setSelectedStudents] = useState([])
@@ -108,11 +109,10 @@ export default function Voucher() {
   }, [program, schoolYear, semester, firstTimer])
 
   useEffect(() => {
-    if (isAcefProgram(program) && selectedStudents.length > 0) {
-      const instType = selectedStudents[0].institutionalType
-      if (isAcefPhei(instType)) {
+    if (isAcefProgram(program) && acefType) {
+      if (acefType === 'Private') {
         setCustomAmount(30000)
-      } else if (isAcefSuc(instType) || isAcefLuc(instType)) {
+      } else {
         setCustomAmount(20000)
       }
     } else if (isCoschoProgram(program)) {
@@ -122,7 +122,7 @@ export default function Voucher() {
     } else {
       setCustomAmount(null)
     }
-  }, [program, selectedStudents, firstTimer])
+  }, [program, selectedStudents, firstTimer, acefType])
 
   const fetchPrograms = async () => {
     try {
@@ -223,7 +223,6 @@ export default function Voucher() {
     const query = studentSearch.toLowerCase().trim()
     const selectedIds = new Set(selectedStudents.map(s => String(s.id)))
     const activeNta = selectedStudents.length > 0 ? selectedStudents[0].nta : null
-    const activeInstType = selectedStudents.length > 0 ? selectedStudents[0].institutionalType : null
     let filtered = query === ''
       ? availableStudents
       : availableStudents.filter(s =>
@@ -235,12 +234,17 @@ export default function Voucher() {
       filtered = filtered.filter(s => s.nta === activeNta)
     }
 
-    // For ACEF programs: only show Private/SUC/LUC students, lock to same group
+    // For ACEF programs: filter by selected institutional type
     if (isAcefProgram(program)) {
-      filtered = filtered.filter(s => isValidAcefType(s.institutionalType))
-      if (activeInstType) {
-        const activeGroup = getAcefGroup(activeInstType)
-        filtered = filtered.filter(s => getAcefGroup(s.institutionalType) === activeGroup)
+      if (acefType) {
+        filtered = filtered.filter(s => {
+          if (acefType === 'Private') return isAcefPhei(s.institutionalType)
+          if (acefType === 'SUC') return isAcefSuc(s.institutionalType)
+          if (acefType === 'LUC') return isAcefLuc(s.institutionalType)
+          return false
+        })
+      } else {
+        filtered = []
       }
     }
 
@@ -259,7 +263,7 @@ export default function Voucher() {
                 </Text>
                 {s.nta && (
                   <Text type="secondary" style={{ fontSize: 11, lineHeight: 1.2 }}>
-                    {s.nta}
+                    {isCoschoProgram(program) ? 'NTA' : 'SUB-ARO'}: {s.nta}
                   </Text>
                 )}
                 {isAcefProgram(program) && s.institutionalType && (
@@ -277,7 +281,7 @@ export default function Voucher() {
           student: s,
         }))
     )
-  }, [availableStudents, selectedStudents, studentSearch])
+  }, [availableStudents, selectedStudents, studentSearch, program, acefType])
 
   const handleSelectStudent = useCallback((value, option) => {
     const student = option.student
@@ -316,7 +320,7 @@ export default function Voucher() {
         content: 'Changing this will clear your selected students. Continue?',
         onOk: () => {
           setter(value)
-          if (setter === setProgram) setFirstTimer(false)
+          if (setter === setProgram) { setFirstTimer(false); setAcefType('') }
           setSelectedStudents([])
           setStudentSearch('')
           setStudentOptions([])
@@ -326,7 +330,7 @@ export default function Voucher() {
       })
     } else {
       setter(value)
-      if (setter === setProgram) setFirstTimer(false)
+      if (setter === setProgram) { setFirstTimer(false); setAcefType('') }
       setStudentSearch('')
       setStudentOptions([])
       setRestoredFrom(null)
@@ -390,6 +394,7 @@ export default function Voucher() {
         setSemester('')
         setCustomAmount(null)
         setFirstTimer(false)
+        setAcefType('')
         setSelectedStudents([])
         setStudentSearch('')
         setStudentOptions([])
@@ -906,7 +911,6 @@ export default function Voucher() {
             type="info" showIcon style={{ marginBottom: 16 }}
             message={`Restoring from ${restoredFrom}`}
             description="You are currently editing a restored voucher. The finalized document will show this tracking number sequence, but flag that it was derived from a previous one."
-            action={<Button size="small" onClick={() => setRestoredFrom(null)}>Make Original</Button>}
           />
         )}
 
@@ -928,7 +932,7 @@ export default function Voucher() {
         <div style={{ display: 'flex', gap: 16, alignItems: 'flex-end', flexWrap: 'wrap' }}>
           <div style={{ flex: '1 1 200px' }}>
             <Text type="secondary" style={{ display: 'block', fontSize: 13, marginBottom: 4 }}>Program</Text>
-            <Select style={{ width: '100%' }} size="large" showSearch placeholder="Select a program" value={program} onChange={(v) => handleConfigChange(setProgram, v)} options={programs.map(p => ({ value: p, label: p }))} />
+            <Select style={{ width: '100%' }} size="large" showSearch placeholder="Select a program" value={program} onChange={(v) => handleConfigChange(setProgram, v)} options={programs.map(p => ({ value: p, label: p.replace('ESTATISTIKOLAR', 'ESTAT') }))} />
           </div>
           <div style={{ flex: '0 1 160px' }}>
             <Text type="secondary" style={{ display: 'block', fontSize: 13, marginBottom: 4 }}>Semester</Text>
@@ -949,6 +953,23 @@ export default function Voucher() {
               </Checkbox>
             </div>
           )}
+          {isAcefProgram(program) && (
+            <div style={{ flex: '0 1 160px' }}>
+              <Text type="secondary" style={{ display: 'block', fontSize: 13, marginBottom: 4 }}>Institutional Type</Text>
+              <Select
+                style={{ width: '100%' }}
+                size="large"
+                placeholder="Select type"
+                value={acefType || undefined}
+                onChange={(v) => handleConfigChange(setAcefType, v)}
+                options={[
+                  { value: 'Private', label: 'Private (PHEI)' },
+                  { value: 'SUC', label: 'SUC' },
+                  { value: 'LUC', label: 'LUC' },
+                ]}
+              />
+            </div>
+          )}
         </div>
       </Card>
 
@@ -964,12 +985,12 @@ export default function Voucher() {
               </Text>
               {selectedStudents.length > 0 && selectedStudents[0].nta && (
                 <Tag color="blue" style={{ fontSize: 12, padding: '1px 8px', fontWeight: 600, margin: 0, flexShrink: 0 }}>
-                  {selectedStudents[0].nta}
+                  {isCoschoProgram(program) ? 'NTA' : 'SUB-ARO'}: {selectedStudents[0].nta}
                 </Tag>
               )}
-              {isAcefProgram(program) && selectedStudents.length > 0 && selectedStudents[0].institutionalType && (
+              {isAcefProgram(program) && acefType && (
                 <Tag color="green" style={{ fontSize: 12, padding: '1px 8px', fontWeight: 600, margin: 0, flexShrink: 0 }}>
-                  {getAcefGroup(selectedStudents[0].institutionalType)}
+                  {acefType === 'Private' ? 'PHEI' : acefType}
                 </Tag>
               )}
             </div>
@@ -1026,7 +1047,7 @@ export default function Voucher() {
                         </div>
                         <div style={{ paddingLeft: 18, marginTop: 2, display: 'flex', flexDirection: 'column', gap: 1 }}>
                           <Text type="secondary" style={{ fontSize: 11, lineHeight: 1.2 }}>{s.atmAccount || 'No ATM'}</Text>
-                          {s.nta && <Text type="secondary" style={{ fontSize: 11, lineHeight: 1.2 }}>{s.nta}</Text>}
+                          {s.nta && <Text type="secondary" style={{ fontSize: 11, lineHeight: 1.2 }}>{isCoschoProgram(program) ? 'NTA' : 'SUB-ARO'}: {s.nta}</Text>}
                           {isAcefProgram(program) && s.institutionalType && <Text type="secondary" style={{ fontSize: 11, lineHeight: 1.2 }}>{s.institutionalType}</Text>}
                           {hasV && (
                             <Text style={{ fontSize: 11, lineHeight: 1.2, color: '#d46b08' }}>
