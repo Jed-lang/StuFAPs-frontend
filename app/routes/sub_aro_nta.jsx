@@ -1268,16 +1268,20 @@ export default function SUB_ARO_NTA() {
                                     </div>
                                   </Card>
                                 </div>
-                              </div>
-                            ),
+                              </>
+                            )}
+                          </div>
+                        ),
                       }
                     ]}
                             style={{ border: 'none' }}
                   />
                 )}
               </Card>
-            )}
+            ))}
           </div>
+        )}
+      </div>
 
       {/* Upload / Edit Modal */}
         <Modal
@@ -1743,10 +1747,13 @@ export default function SUB_ARO_NTA() {
                         </div>
                       </>
                     )
-                  }}
-                </Form>
-              </Modal>
-          </div>
-          );
+                  })()}
+                </div>
+              </>
+            )}
+          </Form>
+        </Modal>
+      </div>
+  );
 }
 
