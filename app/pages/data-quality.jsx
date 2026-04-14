@@ -1,4 +1,4 @@
-import { Card, Typography, Table, Tag, Spin, Empty, Pagination, Button, Modal, Select, Input, message, Tooltip, Space } from 'antd'
+import { Card, Typography, Table, Tag, Spin, Empty, Pagination, Button, Modal, Select, Input, InputNumber, message, Tooltip, Space, Popconfirm } from 'antd'
 import {
   WarningOutlined,
   ExclamationCircleOutlined,
@@ -10,12 +10,14 @@ import {
   SearchOutlined,
   SaveOutlined,
   SyncOutlined,
+  CloseOutlined,
 } from '@ant-design/icons'
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { API_BASE as API_URL } from '../lib/config'
 import { useRealtime } from '../lib/useRealtime'
 import { useReferenceData } from '../lib/useReferenceData'
+import { useAuth } from '../lib/AuthContext'
 import echo from '../lib/echo'
 
 const { Title, Text } = Typography
@@ -72,6 +74,12 @@ const fieldLabels = {
 const PAGE_SIZE = 15
 const GROUPS_PER_PAGE = 5
 
+// StuFAPs-editable disbursement fields
+const STUFAPS_EDITABLE_FIELDS = ['academic_year', 'semester', 'curriculum_year_level', 'amount', 'sub_aro', 'nta', 'fund_source', 'voucher_tracking_no', 'mode_of_payment', 'atm_account_no', 'date_process', 'status', 'remarks']
+
+// Fields checked for completeness in the Incomplete Disb. tab
+const STUFAPS_REQUIRED_DISB_FIELDS = ['sub_aro', 'nta', 'fund_source', 'voucher_tracking_no', 'mode_of_payment', 'atm_account_no', 'date_process', 'amount']
+
 // Fields that are auto-filled by StudentLookupService — if still missing, source data didn't match
 // Issue types in alphabetical order
 const ISSUE_TYPES = [
@@ -116,6 +124,9 @@ const tableStyles = `
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  .disb-row-editing > td {
+    background: #e6f4ff !important;
+  }
 `
 
 export default function DataQuality({ readOnly = false, canEdit = false }) {
@@ -123,6 +134,19 @@ export default function DataQuality({ readOnly = false, canEdit = false }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const initialTab = VALID_TABS.includes(searchParams.get('tab')) ? searchParams.get('tab') : 'no_award'
   const [loading, setLoading] = useState(true)
+
+  // Auth for disbursement editing
+  const { getAccess, permissions } = useAuth()
+  const isMasterAdmin = permissions?.role === 'master_admin'
+  const canAddDisbursements = getAccess('disbursements-add') === 'full'
+  const assignedPrograms = permissions?.assigned_programs || []
+  const assignedYears = permissions?.assigned_years || []
+
+  // Disbursement row editing state (for incomplete_stufaps_disb expandable rows)
+  const [editingDisbRow, setEditingDisbRow] = useState(null) // disbursement id
+  const [editingDisbValues, setEditingDisbValues] = useState({})
+  const [savingDisbRow, setSavingDisbRow] = useState(false)
+  const [expandedDisbKeys, setExpandedDisbKeys] = useState([])
 
   // Lookup re-validation state
   const [lookupRunning, setLookupRunning] = useState(false)
@@ -613,6 +637,111 @@ export default function DataQuality({ readOnly = false, canEdit = false }) {
     }
   }, [pendingStatuses, fetchPaginated, fetchCounts, noStatus.page])
 
+  // === Disbursement inline edit helpers (Incomplete Disb. tab) ===
+  const canEditDisbursement = useCallback((student, disbRecord) => {
+    if (readOnly || !canEdit) return false
+    if (isMasterAdmin) return true
+    if (!canAddDisbursements) return false
+    const programOk = assignedPrograms.includes('ALL') || assignedPrograms.includes(student?.scholarship_program)
+    const yearOk = assignedYears.includes('ALL') || assignedYears.includes(disbRecord.academic_year)
+    return programOk && yearOk
+  }, [readOnly, canEdit, isMasterAdmin, canAddDisbursements, assignedPrograms, assignedYears])
+
+  const startEditingDisbRow = useCallback((disbRecord) => {
+    setEditingDisbRow(disbRecord.id)
+    const snapshot = {}
+    STUFAPS_EDITABLE_FIELDS.forEach(f => { snapshot[f] = disbRecord[f] ?? '' })
+    setEditingDisbValues(snapshot)
+  }, [])
+
+  const handleSaveDisbRow = useCallback(async (student, disbRecord) => {
+    setSavingDisbRow(true)
+    try {
+      const storedUser = JSON.parse(localStorage.getItem('user') || '{}')
+      const payload = {}
+      let hasChanges = false
+      STUFAPS_EDITABLE_FIELDS.forEach(f => {
+        const newVal = editingDisbValues[f] === '' ? null : editingDisbValues[f]
+        const oldVal = disbRecord[f] ?? null
+        if (newVal !== oldVal) {
+          payload[f] = newVal
+          hasChanges = true
+        }
+      })
+
+      const effectiveMode = (payload.mode_of_payment ?? disbRecord.mode_of_payment ?? '').toUpperCase()
+      if (effectiveMode === 'ATM') {
+        const atmAcct = payload.atm_account_no ?? disbRecord.atm_account_no ?? ''
+        if (atmAcct && atmAcct !== (disbRecord.account_check_no ?? '')) {
+          payload.account_check_no = atmAcct
+          hasChanges = true
+        }
+      }
+
+      if (!hasChanges) {
+        setEditingDisbRow(null)
+        return
+      }
+
+      if (disbRecord.version !== undefined) payload.version = disbRecord.version
+
+      const response = await fetch(`${API_URL}/disbursements/${disbRecord.id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          ...(storedUser?.id ? { 'X-User-Id': String(storedUser.id) } : {}),
+        },
+        body: JSON.stringify(payload),
+      })
+
+      if (response.status === 409) {
+        message.warning('This record was modified by someone else. Refreshing...')
+        fetchIncompleteStufapsDisb(incompleteStufapsDisb.page, searchRef.current)
+        setEditingDisbRow(null)
+        return
+      }
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({}))
+        throw new Error(err.error || err.message || 'Update failed')
+      }
+
+      const result = await response.json()
+      // Optimistic update of the disbursement inside the student row
+      setIncompleteStufapsDisb(prev => ({
+        ...prev,
+        students: prev.students.map(s => {
+          if (s.student_seq !== student.student_seq) return s
+          return {
+            ...s,
+            disbursements: (s.disbursements || []).map(d => {
+              if (d.id !== disbRecord.id) return d
+              const updated = { ...d, version: result.data?.version ?? d.version }
+              STUFAPS_EDITABLE_FIELDS.forEach(f => {
+                updated[f] = editingDisbValues[f] === '' ? null : editingDisbValues[f]
+              })
+              return updated
+            }),
+          }
+        }),
+      }))
+      message.success('Disbursement updated')
+      fetchCounts(true)
+    } catch (err) {
+      console.error('Disb row edit error:', err)
+      message.error(err.message || 'Failed to update')
+    } finally {
+      setSavingDisbRow(false)
+      setEditingDisbRow(null)
+    }
+  }, [editingDisbValues, fetchCounts, incompleteStufapsDisb.page])
+
+  // Check if a disbursement field is missing (for highlighting)
+  const isDisbFieldMissing = useCallback((field, value) => {
+    if (field === 'amount') return value === null || value === undefined || value === 0
+    return value === null || value === undefined || value === ''
+  }, [])
+
   // Expanded institution students state (no_uii tab)
   const [expandedInstitutions, setExpandedInstitutions] = useState({}) // { institutionName: { students, total, page, loading } }
   const [expandedRowKeys, setExpandedRowKeys] = useState([])
@@ -966,20 +1095,6 @@ export default function DataQuality({ readOnly = false, canEdit = false }) {
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             {!readOnly && canEdit && (
-              <Tooltip title="Re-validate all student records against reference data (HEI, Programs, PSGC)">
-                <Button
-                  icon={<SyncOutlined spin={lookupRunning} />}
-                  onClick={handleRevalidateLookups}
-                  loading={lookupRunning}
-                  disabled={lookupRunning}
-                >
-                  {lookupRunning && lookupProgress
-                    ? `${lookupProgress.processed}/${lookupProgress.total}`
-                    : 'Re-validate'}
-                </Button>
-              </Tooltip>
-            )}
-            {!readOnly && canEdit && (
               <Button
                 type="primary"
                 icon={<EditOutlined />}
@@ -1285,6 +1400,157 @@ export default function DataQuality({ readOnly = false, canEdit = false }) {
                                 </div>
                               )}
                             </Spin>
+                          </div>
+                        )
+                      },
+                    },
+                  } : activeTab === 'incomplete_stufaps_disb' ? {
+                    expandable: {
+                      expandedRowKeys: expandedDisbKeys,
+                      onExpand: (expanded, record) => {
+                        if (expanded) {
+                          setExpandedDisbKeys(prev => [...prev, record.student_seq])
+                        } else {
+                          setExpandedDisbKeys(prev => prev.filter(k => k !== record.student_seq))
+                          if (editingDisbRow) setEditingDisbRow(null)
+                        }
+                      },
+                      expandedRowRender: (record) => {
+                        if (!expandedDisbKeys.includes(record.student_seq)) return null
+                        const disbursements = record.disbursements || []
+                        if (disbursements.length === 0) {
+                          return <div style={{ padding: '16px', textAlign: 'center' }}><Empty description="No disbursement records" image={Empty.PRESENTED_IMAGE_SIMPLE} /></div>
+                        }
+
+                        const missingFields = record.missing_fields || []
+
+                        // Render cell - editable input if editing, otherwise plain value with missing highlight
+                        const renderDisbField = (field, r) => {
+                          const isEditing = editingDisbRow === r.id
+                          const editable = canEditDisbursement(record, r) && STUFAPS_EDITABLE_FIELDS.includes(field)
+                          const val = isEditing ? (editingDisbValues[field] ?? '') : (r[field] ?? '')
+                          const isMissing = STUFAPS_REQUIRED_DISB_FIELDS.includes(field) && isDisbFieldMissing(field, r[field])
+
+                          if (isEditing && editable) {
+                            if (field === 'semester') {
+                              return (
+                                <Select size="small" style={{ width: '100%', fontSize: 12 }} value={val || undefined}
+                                  onChange={(v) => setEditingDisbValues(prev => ({ ...prev, [field]: v || '' }))} placeholder="Select" allowClear>
+                                  <Option value="First">First</Option>
+                                  <Option value="Second">Second</Option>
+                                </Select>
+                              )
+                            }
+                            if (field === 'amount') {
+                              return (
+                                <InputNumber size="small" style={{ width: '100%', fontSize: 12 }} value={val || null} min={0}
+                                  onChange={(v) => setEditingDisbValues(prev => ({ ...prev, [field]: v }))}
+                                  onPressEnter={() => handleSaveDisbRow(record, r)}
+                                  onKeyDown={(e) => { if (e.key === 'Escape') setEditingDisbRow(null) }}
+                                  formatter={v => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')} />
+                              )
+                            }
+                            if (field === 'mode_of_payment') {
+                              return (
+                                <Select size="small" style={{ width: '100%', fontSize: 12 }} value={val || undefined}
+                                  onChange={(v) => setEditingDisbValues(prev => ({ ...prev, [field]: v || '' }))} placeholder="Select" allowClear>
+                                  <Option value="ATM">ATM</Option>
+                                  <Option value="Cheque">Cheque</Option>
+                                  <Option value="Through the HEI">Through the HEI</Option>
+                                </Select>
+                              )
+                            }
+                            return (
+                              <Input size="small" style={{ fontSize: 12 }} value={val}
+                                onChange={(e) => setEditingDisbValues(prev => ({ ...prev, [field]: e.target.value }))}
+                                onPressEnter={() => handleSaveDisbRow(record, r)}
+                                onKeyDown={(e) => { if (e.key === 'Escape') setEditingDisbRow(null) }} />
+                            )
+                          }
+
+                          const style = { fontSize: 12, ...(isMissing ? { color: '#ff4d4f', fontWeight: 600 } : {}) }
+                          if (isMissing) {
+                            return <Tag color="red" style={{ fontSize: 11, margin: 0, borderStyle: 'dashed' }}><WarningOutlined style={{ marginRight: 2 }} />Missing</Tag>
+                          }
+                          return <span style={style}>{val || '—'}</span>
+                        }
+
+                        const fmtCurrency = (val) => {
+                          if (!val && val !== 0) return null
+                          return `₱${Number(val).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                        }
+
+                        const disbCols = [
+                          { title: 'AY', dataIndex: 'academic_year', width: 100, fixed: 'left', render: (v, r) => renderDisbField('academic_year', r) },
+                          { title: 'Sem', dataIndex: 'semester', width: 80, fixed: 'left', render: (v, r) => renderDisbField('semester', r) },
+                          {
+                            title: 'Amount', dataIndex: 'amount', width: 110, align: 'right',
+                            render: (v, r) => {
+                              if (editingDisbRow === r.id && canEditDisbursement(record, r)) return renderDisbField('amount', r)
+                              const isMissing = isDisbFieldMissing('amount', v)
+                              if (isMissing) return <Tag color="red" style={{ fontSize: 11, margin: 0, borderStyle: 'dashed' }}><WarningOutlined style={{ marginRight: 2 }} />Missing</Tag>
+                              return <span style={{ fontSize: 12, fontWeight: 600, color: '#16a34a' }}>{fmtCurrency(v)}</span>
+                            },
+                          },
+                          { title: 'SUB-ARO', dataIndex: 'sub_aro', width: 140, ellipsis: true, render: (v, r) => renderDisbField('sub_aro', r) },
+                          { title: 'NTA', dataIndex: 'nta', width: 140, ellipsis: true, render: (v, r) => renderDisbField('nta', r) },
+                          { title: 'Fund Source', dataIndex: 'fund_source', width: 120, ellipsis: true, render: (v, r) => renderDisbField('fund_source', r) },
+                          { title: 'Voucher Tracking', dataIndex: 'voucher_tracking_no', width: 150, ellipsis: true, render: (v, r) => renderDisbField('voucher_tracking_no', r) },
+                          { title: 'Mode of Payment', dataIndex: 'mode_of_payment', width: 140, ellipsis: true, render: (v, r) => renderDisbField('mode_of_payment', r) },
+                          { title: 'ATM Account', dataIndex: 'atm_account_no', width: 140, ellipsis: true, render: (v, r) => renderDisbField('atm_account_no', r) },
+                          { title: 'Date Process', dataIndex: 'date_process', width: 110, render: (v, r) => renderDisbField('date_process', r) },
+                          { title: 'Remarks', dataIndex: 'remarks', width: 180, ellipsis: true, render: (v, r) => renderDisbField('remarks', r) },
+                          {
+                            title: '', key: 'actions', width: 110, fixed: 'right', align: 'center',
+                            render: (_, r) => {
+                              if (!canEditDisbursement(record, r)) return null
+                              if (editingDisbRow === r.id) {
+                                return (
+                                  <Space size={4}>
+                                    <Button type="primary" size="small" icon={savingDisbRow ? <LoadingOutlined /> : <SaveOutlined />}
+                                      onClick={() => handleSaveDisbRow(record, r)} disabled={savingDisbRow}
+                                      style={{ fontSize: 11, padding: '0 8px', height: 24 }}>Save</Button>
+                                    <Button size="small" icon={<CloseOutlined />} onClick={() => setEditingDisbRow(null)} disabled={savingDisbRow}
+                                      style={{ fontSize: 11, padding: '0 6px', height: 24, minWidth: 24 }} />
+                                  </Space>
+                                )
+                              }
+                              return (
+                                <Button type="text" size="small" icon={<EditOutlined />}
+                                  onClick={() => startEditingDisbRow(r)}
+                                  style={{ fontSize: 11, color: '#1677ff' }} />
+                              )
+                            },
+                          },
+                        ]
+
+                        return (
+                          <div style={{ padding: '8px', background: 'linear-gradient(135deg, #f8fafc 0%, #fff5f5 100%)', borderRadius: 4 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+                              <div style={{ width: 3, height: 16, background: '#d4380d', borderRadius: 2 }} />
+                              <span style={{ fontWeight: 600, fontSize: 13, color: '#d4380d' }}>Disbursements</span>
+                              <Tag color="red" style={{ fontSize: 11, margin: 0, lineHeight: '18px', padding: '0 6px' }}>{disbursements.length}</Tag>
+                              {missingFields.length > 0 && (
+                                <Tag color="orange" style={{ fontSize: 11, margin: 0 }}>
+                                  {missingFields.map(f => fieldLabels[f] || f).join(', ')} missing
+                                </Tag>
+                              )}
+                            </div>
+                            <Table
+                              dataSource={disbursements}
+                              columns={disbCols}
+                              rowKey="id"
+                              size="small"
+                              pagination={false}
+                              scroll={{ x: 1500 }}
+                              bordered
+                              style={{ borderRadius: 8, overflow: 'hidden' }}
+                              rowClassName={(r) => {
+                                const classes = []
+                                if (editingDisbRow === r.id) classes.push('disb-row-editing')
+                                return classes.join(' ')
+                              }}
+                            />
                           </div>
                         )
                       },
