@@ -887,22 +887,58 @@ export default function StudentsIndex() {
     if (!expandedRowKeys.includes(record.seq)) return null
 
     const disbursements = record.disbursements || []
+
+    // Status-based visual config for the disbursement panel
+    const _rstatus = (record.scholarship_status || '').toLowerCase()
+    const sc = (() => {
+      if (_rstatus === 'active')     return { border: '#22c55e', headerBg: '#f0fdf4', headerText: '#15803d' }
+      if (_rstatus === 'graduated')  return { border: '#6366f1', headerBg: '#eef2ff', headerText: '#3730a3' }
+      if (_rstatus === 'terminated') return { border: '#ef4444', headerBg: '#fef2f2', headerText: '#991b1b' }
+      return { border: '#f59e0b', headerBg: '#fffbeb', headerText: '#92400e' }
+    })()
+    const _nameParts = [record.first_name, record.middle_name, record.extension].filter(Boolean).join(' ')
+    const fullName = record.surname && _nameParts
+      ? `${record.surname}, ${_nameParts}`
+      : (record.surname || _nameParts || '—')
+
     if (disbursements.length === 0) {
       return (
-        <div style={{ padding: '24px 16px', textAlign: 'center' }}>
-          <Empty description="No disbursement records" image={Empty.PRESENTED_IMAGE_SIMPLE} />
-          {canAddDisbursements && (
-            <Button
-              type="primary"
-              size="small"
-              icon={addingDisbursement === record.seq ? <LoadingOutlined /> : <PlusOutlined />}
-              onClick={() => handleAddDisbursement(record)}
-              disabled={addingDisbursement === record.seq}
-              style={{ marginTop: 12, fontSize: 12 }}
-            >
-              Add Disbursement
-            </Button>
-          )}
+        <div style={{
+          margin: '4px 8px 6px 20px',
+          borderLeft: `4px solid ${sc.border}`,
+          borderRadius: '0 8px 8px 0',
+          overflow: 'hidden',
+          boxShadow: '0 2px 8px rgba(0,0,0,0.07)',
+          background: '#fff',
+        }}>
+          <div style={{
+            background: sc.headerBg,
+            padding: '8px 16px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            borderBottom: `1px solid ${sc.border}30`,
+          }}>
+            <span style={{ fontWeight: 700, fontSize: 13, color: sc.headerText }}>
+              Disbursements for {fullName}
+            </span>
+            <Tag style={{ fontSize: 11, margin: 0, borderColor: sc.border, color: sc.headerText, background: 'rgba(255,255,255,0.7)', lineHeight: '18px', padding: '0 6px' }}>0</Tag>
+          </div>
+          <div style={{ padding: '24px 16px', textAlign: 'center' }}>
+            <Empty description="No disbursement records" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+            {canAddDisbursements && (
+              <Button
+                type="primary"
+                size="small"
+                icon={addingDisbursement === record.seq ? <LoadingOutlined /> : <PlusOutlined />}
+                onClick={() => handleAddDisbursement(record)}
+                disabled={addingDisbursement === record.seq}
+                style={{ marginTop: 12, fontSize: 12 }}
+              >
+                Add Disbursement
+              </Button>
+            )}
+          </div>
         </div>
       )
     }
@@ -1216,18 +1252,34 @@ export default function StudentsIndex() {
     ]
 
     return (
-      <div style={{ padding: '12px 8px', background: 'linear-gradient(135deg, #f8fafc 0%, #f0f4ff 100%)', borderRadius: 4 }}>
-        {/* Toolbar */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <div style={{ width: 3, height: 16, background: '#1677ff', borderRadius: 2 }} />
-            <span style={{ fontWeight: 600, fontSize: 13, color: '#1d39c4' }}>Disbursements</span>
-            <Tag color="blue" style={{ fontSize: 11, margin: 0, lineHeight: '18px', padding: '0 6px' }}>{disbursements.length}</Tag>
-          </div>
+      <div style={{
+        margin: '4px 8px 6px 20px',
+        borderLeft: `4px solid ${sc.border}`,
+        borderRadius: '0 8px 8px 0',
+        overflow: 'hidden',
+        boxShadow: '0 2px 10px rgba(0,0,0,0.07)',
+        background: '#fff',
+      }}>
+        {/* Header strip */}
+        <div style={{
+          background: sc.headerBg,
+          padding: '8px 16px',
+          display: 'flex',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 10,
+          borderBottom: `1px solid ${sc.border}30`,
+        }}>
+          <span style={{ fontWeight: 700, fontSize: 13, color: sc.headerText }}>
+            Disbursements for {fullName}
+          </span>
+          <Tag style={{ fontSize: 11, margin: 0, borderColor: sc.border, color: sc.headerText, background: 'rgba(255,255,255,0.7)', lineHeight: '18px', padding: '0 6px' }}>
+            {disbursements.length}
+          </Tag>
           {totalAmount > 0 && (
             <>
-              <div style={{ height: 16, width: 1, background: '#d9d9d9' }} />
-              <span style={{ fontSize: 12, color: '#389e0d', fontWeight: 600 }}>
+              <div style={{ height: 14, width: 1, background: `${sc.border}50` }} />
+              <span style={{ fontSize: 12, color: '#16a34a', fontWeight: 600 }}>
                 Total: {fmtCurrency(totalAmount)}
               </span>
             </>
@@ -1255,8 +1307,12 @@ export default function StudentsIndex() {
           pagination={false}
           scroll={{ x: 2500 }}
           bordered
-          style={{ borderRadius: 8, overflow: 'hidden' }}
-          rowClassName={(r) => editingRow === r.id ? 'disb-row-editing' : ''}
+          style={{ borderRadius: 0 }}
+          rowClassName={(r, i) => {
+            const editing = editingRow === r.id ? 'disb-row-editing' : ''
+            const stripe = i % 2 !== 0 ? 'disb-row-odd' : ''
+            return [editing, stripe].filter(Boolean).join(' ')
+          }}
         />
       </div>
     )
@@ -1962,22 +2018,24 @@ export default function StudentsIndex() {
           font-size: 12px;
           font-weight: 600;
           padding: 8px 10px;
-          background: #fafafa;
+          background: #f5f7fa;
           color: #595959;
           text-transform: uppercase;
           letter-spacing: 0.3px;
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
+          border-bottom: 2px solid #e8eaf0 !important;
         }
         .students-table .ant-table-tbody > tr > td {
-          padding: 12px 10px;
+          padding: 10px 10px;
           vertical-align: middle;
           overflow: hidden;
           text-overflow: ellipsis;
+          border-bottom: 1px solid #f0f2f5 !important;
         }
         .students-table .ant-table-tbody > tr {
-          transition: none;
+          transition: background 0.12s ease;
         }
         .students-table .ant-table-cell {
           border-color: #f0f0f0 !important;
@@ -2004,7 +2062,7 @@ export default function StudentsIndex() {
           border-left: 3px solid #52c41a !important;
         }
         .student-row-active:hover td {
-          background: #f6ffed !important;
+          background: #f0fdf4 !important;
         }
         .student-row-other td {
           background: #fff7ed !important;
@@ -2018,7 +2076,7 @@ export default function StudentsIndex() {
         /* Expandable row styles */
         .students-table .ant-table-expanded-row > td {
           padding: 0 !important;
-          background: transparent !important;
+          background: #eef1f6 !important;
         }
         .students-table .ant-table-row-expand-icon {
           border-color: #1677ff;
@@ -2035,8 +2093,8 @@ export default function StudentsIndex() {
           font-size: 10px;
           font-weight: 600;
           padding: 6px 8px;
-          background: #e8f4fd;
-          color: #1d39c4;
+          background: #f0f4fb;
+          color: #3730a3;
           text-transform: uppercase;
           letter-spacing: 0.3px;
           white-space: normal;
@@ -2044,6 +2102,7 @@ export default function StudentsIndex() {
           line-height: 1.2;
           text-align: center;
           vertical-align: middle;
+          border-bottom: 2px solid #d4d9f0 !important;
         }
         .disbursement-sub-table .ant-table-thead > tr > th .ant-table-column-title {
           white-space: normal;
@@ -2052,17 +2111,31 @@ export default function StudentsIndex() {
           text-align: center;
         }
         .disbursement-sub-table .ant-table-tbody > tr > td {
-          padding: 6px 8px;
+          padding: 5px 8px;
           vertical-align: middle;
+          border-bottom: 1px solid #eaecf0 !important;
         }
         .disbursement-sub-table .ant-table-tbody > tr:hover > td {
-          background: #e6f7ff !important;
+          background: #dbeafe !important;
         }
         .disbursement-sub-table .ant-table-cell-fix-left {
-          background: #f0f7ff !important;
+          background: #f5f8ff !important;
         }
         .disbursement-sub-table .ant-table-tbody > tr:hover .ant-table-cell-fix-left {
-          background: #d6ebff !important;
+          background: #c7d9fc !important;
+        }
+        /* Alternating row shading for disbursement sub-table */
+        .disb-row-odd > td {
+          background: #f5f8ff !important;
+        }
+        .disb-row-odd .ant-table-cell-fix-left {
+          background: #edf2ff !important;
+        }
+        .disb-row-odd:hover > td {
+          background: #dbeafe !important;
+        }
+        .disb-row-odd:hover .ant-table-cell-fix-left {
+          background: #c7d9fc !important;
         }
         .disbursement-sub-table .ant-table-tbody > tr > td .ant-input {
           font-size: 12px;
