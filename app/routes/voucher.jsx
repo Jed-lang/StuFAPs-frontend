@@ -1,18 +1,20 @@
 import {
   Typography, Card, Select, InputNumber, Input, Button, Tag, Empty,
-  Spin, message, Modal, Popconfirm, Space, AutoComplete, Alert,
+  Spin, message, Modal, Space, AutoComplete, Alert,
   Tooltip, Badge, Tabs, Checkbox
 } from 'antd'
 import {
-  FileTextOutlined, DownloadOutlined, PrinterOutlined, DeleteOutlined,
+  FileTextOutlined, DownloadOutlined, PrinterOutlined,
   EditOutlined, CloseOutlined, SortAscendingOutlined,
   SortDescendingOutlined, SearchOutlined, CheckCircleOutlined,
   UserOutlined, WarningOutlined,
-  TeamOutlined, HistoryOutlined, EyeOutlined, SyncOutlined
+  TeamOutlined, HistoryOutlined, EyeOutlined, SyncOutlined,
+  CheckOutlined
 } from '@ant-design/icons'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { API_BASE } from '../lib/config'
 import { useRealtime } from '../lib/useRealtime'
+import { useAuth } from '../lib/AuthContext'
 
 const { Title, Text } = Typography
 
@@ -41,6 +43,8 @@ const isValidAcefType = (t) => isAcefPhei(t) || isAcefSuc(t)
 const getAcefGroup = (t) => isAcefPhei(t) ? 'PHEI' : isAcefSuc(t) ? 'SUC' : null
 
 export default function Voucher() {
+  const { permissions } = useAuth()
+  const isMasterAdmin = permissions?.role === 'master_admin'
   const [programs, setPrograms] = useState([])
   const [years, setYears] = useState([])
   const [program, setProgram] = useState('')
@@ -66,14 +70,23 @@ export default function Voucher() {
   const [history, setHistory] = useState([])
   const [historySearch, setHistorySearch] = useState('')
   const [historyLoading, setHistoryLoading] = useState(false)
+  const [editingTrackingId, setEditingTrackingId] = useState(null)
+  const [editingTrackingValue, setEditingTrackingValue] = useState('')
+  const [savingTracking, setSavingTracking] = useState(false)
 
   const [trackingInfo, setTrackingInfo] = useState(null)
   const [trackingStartInput, setTrackingStartInput] = useState(1)
   const [settingTracking, setSettingTracking] = useState(false)
+  const [editingNextNo, setEditingNextNo] = useState(false)
+  const [nextNoInput, setNextNoInput] = useState(1)
+
+  const [restoredFrom, setRestoredFrom] = useState(null)
+  const [historyPage, setHistoryPage] = useState(1)
 
   const autocompleteRef = useRef(null)
   const abortRef = useRef(null)
   const studentAbortRef = useRef(null)
+  const historyScrollRef = useRef(null)
 
   useEffect(() => {
     fetchPrograms()
@@ -304,6 +317,7 @@ export default function Voucher() {
           setSelectedStudents([])
           setStudentSearch('')
           setStudentOptions([])
+          setRestoredFrom(null)
           clearPreview()
         },
       })
@@ -312,6 +326,7 @@ export default function Voucher() {
       if (setter === setProgram) setFirstTimer(false)
       setStudentSearch('')
       setStudentOptions([])
+      setRestoredFrom(null)
       clearPreview()
     }
   }, [clearPreview, selectedStudents])
@@ -326,11 +341,13 @@ export default function Voucher() {
           setSelectedStudents([])
           setStudentSearch('')
           setStudentOptions([])
+          setRestoredFrom(null)
           clearPreview()
         },
       })
     } else {
       setFirstTimer(checked)
+      setRestoredFrom(null)
       clearPreview()
     }
   }, [clearPreview, selectedStudents])
@@ -373,6 +390,7 @@ export default function Voucher() {
         setSelectedStudents([])
         setStudentSearch('')
         setStudentOptions([])
+        setRestoredFrom(null)
         clearPreview()
       },
     })
@@ -396,7 +414,7 @@ export default function Voucher() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: abortRef.current.signal,
-        body: JSON.stringify({ schoolYear, semester, scholarshipProgram: program, customAmount, firstTimer, students: uniqueStudents }),
+        body: JSON.stringify({ schoolYear, semester, scholarshipProgram: program, customAmount, firstTimer, students: uniqueStudents, restoredFrom }),
       })
 
       if (!res.ok) {
@@ -460,7 +478,7 @@ export default function Voucher() {
       const res = await fetch(`${API_BASE}/voucher/accept`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ schoolYear, semester, scholarshipProgram: program, customAmount, firstTimer, students: uniqueStudents, previewFile }),
+        body: JSON.stringify({ schoolYear, semester, scholarshipProgram: program, customAmount, firstTimer, students: uniqueStudents, previewFile, restoredFrom }),
       })
       
       if (!res.ok) {
@@ -490,18 +508,41 @@ export default function Voucher() {
       loadHistory()
       loadTrackingInfo()
       setSelectedStudents([]) // clear students to prep for next
+      setRestoredFrom(null)
     } catch (err) {
       message.error(err.message || 'Error finalizaing voucher')
     }
     setAccepting(false)
   }
 
-  const handleDeleteHistory = async (id) => {
+  const handleUpdateTrackingNo = async (id) => {
+    if (!editingTrackingValue.trim()) {
+      message.error('Tracking number cannot be empty')
+      return
+    }
+    setSavingTracking(true)
     try {
-      await fetch(`${API_BASE}/voucher/history/${id}`, { method: 'DELETE' })
-      message.success('History entry removed.')
+      const token = localStorage.getItem('auth_token')
+      const res = await fetch(`${API_BASE}/voucher/history/${id}/tracking-number`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ trackingNumber: editingTrackingValue.trim() }),
+      })
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.error || 'Failed to update tracking number')
+      }
+      message.success('Tracking number updated')
+      setEditingTrackingId(null)
+      setEditingTrackingValue('')
       loadHistory()
-    } catch { message.error('Failed to remove history entry.') }
+    } catch (err) {
+      message.error(err.message || 'Failed to update tracking number')
+    }
+    setSavingTracking(false)
   }
 
   const handleEditHistory = async (id) => {
@@ -513,8 +554,11 @@ export default function Voucher() {
       setSemester(log.semester || '')
       setProgram(log.program || '')
       setCustomAmount(log.custom_amount || null)
-      const students = (log.students || []).filter((s, i, self) => i === self.findIndex(t => String(t.id) === String(s.id)))
+      const students = (log.students || [])
+        .filter((s, i, self) => i === self.findIndex(t => String(t.id) === String(s.id)))
+        .map(s => ({ ...s, voucherTrackingNo: undefined })) // strip old tracking — finalize assigns current number
       setSelectedStudents(students)
+      setRestoredFrom(log.tracking_number || null)
       setPreviewStale(true)
       message.success('Previous work restored. Click Refresh Preview when ready.')
     } catch { message.error('Failed to restore entry.') }
@@ -530,6 +574,19 @@ export default function Voucher() {
         (h.tracking_number || '').toLowerCase().includes(historySearch.toLowerCase())
       )
     : history
+
+  useEffect(() => {
+    setHistoryPage(1)
+  }, [historySearch, history])
+
+  const visibleHistory = filteredHistory.slice(0, historyPage * 20)
+
+  const handleHistoryScroll = useCallback((event) => {
+    const { scrollTop, scrollHeight, clientHeight } = event.currentTarget
+    if (scrollHeight - scrollTop - clientHeight < 80 && visibleHistory.length < filteredHistory.length) {
+      setHistoryPage(page => page + 1)
+    }
+  }, [visibleHistory.length, filteredHistory.length])
 
   const items = [
     {
@@ -577,52 +634,149 @@ export default function Voucher() {
       children: (
         <div>
           <Input
-            placeholder="Search history..."
+            placeholder="Search by program, semester, year, tracking no..."
             prefix={<SearchOutlined style={{ color: '#bbb' }} />}
             value={historySearch}
             onChange={e => setHistorySearch(e.target.value)}
             allowClear
-            style={{ marginBottom: 16, maxWidth: 300 }}
+            style={{ marginBottom: 16, maxWidth: 360 }}
           />
+          <style>{`
+            .voucher-logs-scroll { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #bfbfbf #f0f0f0; }
+            .voucher-logs-scroll::-webkit-scrollbar { width: 8px; }
+            .voucher-logs-scroll::-webkit-scrollbar-track { background: #f0f0f0; border-radius: 4px; }
+            .voucher-logs-scroll::-webkit-scrollbar-thumb { background: #bfbfbf; border-radius: 4px; }
+            .voucher-logs-scroll::-webkit-scrollbar-thumb:hover { background: #999; }
+          `}</style>
           {historyLoading ? (
             <div style={{ textAlign: 'center', padding: 40 }}><Spin /></div>
           ) : filteredHistory.length === 0 ? (
             <Empty description="No generated vouchers yet" image={Empty.PRESENTED_IMAGE_SIMPLE} />
           ) : (
-            <div style={{ maxHeight: '72vh', overflowY: 'auto' }}>
-              {filteredHistory.map(log => (
-                <div key={log.id} style={{
-                  display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                  padding: '12px 14px', background: '#fff', border: '1px solid #f0f0f0',
-                  borderRadius: 8, marginBottom: 8, transition: 'all 0.2s',
-                  boxShadow: '0 1px 2px rgba(0,0,0,0.02)'
-                }}>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontWeight: 500, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>
-                      <span>{log.program}</span>
-                      <Tag style={{ margin: 0 }}>{log.semester}</Tag>
-                      <Tag style={{ margin: 0 }}>AY {log.school_year}</Tag>
-                      {log.tracking_number && <Tag color="blue" style={{ margin: 0 }}>{log.tracking_number}</Tag>}
+            <div
+              className="voucher-logs-scroll"
+              ref={historyScrollRef}
+              onScroll={handleHistoryScroll}
+              style={{ maxHeight: 'calc(100vh - 260px)', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10, paddingRight: 8, paddingBottom: 24 }}
+            >
+              {visibleHistory.map(log => {
+                const studentCount = log.student_count ?? (log.students || []).length
+                const totalAmt = log.total_amount ? `₱${Number(log.total_amount).toLocaleString('en-PH', { minimumFractionDigits: 2 })}` : null
+                const perStudent = log.custom_amount ? `₱${Number(log.custom_amount).toLocaleString('en-PH')}` : null
+                const createdDate = log.created_at ? new Date(log.created_at) : null
+                const editedDate = log.last_edited ? new Date(log.last_edited) : null
+
+                return (
+                  <div key={log.id} style={{
+                    background: '#fff', border: '1px solid #e8e8e8', borderRadius: 8,
+                    transition: 'box-shadow 0.2s',
+                  }}
+                  onMouseEnter={e => e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.06)'}
+                  onMouseLeave={e => e.currentTarget.style.boxShadow = 'none'}
+                  >
+                    {/* Header bar */}
+                    <div style={{
+                      padding: '10px 16px', background: '#fafafa', borderBottom: '1px solid #f0f0f0', borderTopLeftRadius: 8, borderTopRightRadius: 8,
+                      display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap'
+                    }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <Text strong style={{ fontSize: 13 }}>{log.program}</Text>
+                        <Tag style={{ margin: 0, fontSize: 11 }}>{log.semester === 'First' ? '1st Sem' : log.semester === 'Second' ? '2nd Sem' : log.semester}</Tag>
+                        <Tag style={{ margin: 0, fontSize: 11 }}>AY {log.school_year}</Tag>
+                        {log.tracking_number && (
+                          <Tag color="blue" bordered={false} style={{ margin: 0, fontWeight: 600, fontSize: 12 }}>{log.tracking_number}</Tag>
+                        )}
+                      </div>
+                      <Space size="small">
+                        <Button size="small" type="default" icon={<EditOutlined />} onClick={() => handleEditHistory(log.id)}>Restore</Button>
+                      </Space>
                     </div>
-                    <div style={{ fontSize: 12, color: '#8c8c8c', marginBottom: 4 }}>
-                      {log.created_at ? new Date(log.created_at).toLocaleString() : ''}
-                      {log.last_edited && <> · <span style={{ color: '#1890ff' }}>Edited {new Date(log.last_edited).toLocaleString()}</span></>}
+
+                    {/* Details body */}
+                    <div style={{ padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 16 }}>
+                      {/* Stats */}
+                      <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column' }}>
+                          <Text type="secondary" style={{ fontSize: 11, marginBottom: 2 }}>Students</Text>
+                          <Text strong style={{ fontSize: 14 }}>{studentCount}</Text>
+                        </div>
+                        {totalAmt && (
+                          <div style={{ display: 'flex', flexDirection: 'column' }}>
+                            <Text type="secondary" style={{ fontSize: 11, marginBottom: 2 }}>Total Amount</Text>
+                            <Text strong style={{ fontSize: 14, color: '#389e0d' }}>{totalAmt}</Text>
+                          </div>
+                        )}
+                        {perStudent && (
+                          <div style={{ display: 'flex', flexDirection: 'column' }}>
+                            <Text type="secondary" style={{ fontSize: 11, marginBottom: 2 }}>Per Student</Text>
+                            <Text style={{ fontSize: 13 }}>{perStudent}</Text>
+                          </div>
+                        )}
+                        {log.ref_number && (
+                          <div style={{ display: 'flex', flexDirection: 'column' }}>
+                            <Text type="secondary" style={{ fontSize: 11, marginBottom: 2 }}>Ref No.</Text>
+                            <Text style={{ fontSize: 13 }}>{log.ref_number}</Text>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Meta info */}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-end', textAlign: 'right' }}>
+                        {createdDate && (
+                          <Text type="secondary" style={{ fontSize: 12 }}>
+                            {createdDate.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })} at {createdDate.toLocaleTimeString('en-PH', { hour: '2-digit', minute: '2-digit' })}
+                          </Text>
+                        )}
+                        {(log.generated_by || editedDate || log.edited_from) && (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                            {log.generated_by && (
+                              <Text type="secondary" style={{ fontSize: 12 }}>
+                                <UserOutlined style={{ marginRight: 4 }} />{log.generated_by}
+                              </Text>
+                            )}
+                            {editedDate && (
+                              <Text style={{ fontSize: 12, color: '#1890ff', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                                <span>·</span>
+                                <EditOutlined />
+                                <span>Edited {editedDate.toLocaleTimeString('en-PH', { hour: '2-digit', minute: '2-digit' })}</span>
+                              </Text>
+                            )}
+                            {log.edited_from && !editedDate && (
+                              <Text style={{ fontSize: 12, color: '#1890ff', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                                <span>·</span>
+                                <HistoryOutlined />
+                                <span>Restored from <strong style={{ color: '#0958d9' }}>{log.edited_from}</strong></span>
+                              </Text>
+                            )}
+                            {log.edited_from && editedDate && (
+                              <Text style={{ fontSize: 12, color: '#1890ff', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                                <span>·</span>
+                                <HistoryOutlined />
+                                <span>Restored from <strong style={{ color: '#0958d9' }}>{log.edited_from}</strong></span>
+                              </Text>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </div>
+
+                    {/* Download link */}
                     {log.file_name && (
-                      <a href={`${API_BASE}/voucher/download?file=${encodeURIComponent((log.file_name || '').replace(/[^A-Za-z0-9\-_ |]/g, '') + '.pdf')}`}
-                        target="_blank" rel="noreferrer" style={{ fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                        <DownloadOutlined /> {log.file_name}
-                      </a>
+                      <div style={{ padding: '8px 16px', background: '#fff', borderTop: '1px dashed #f0f0f0', borderBottomLeftRadius: 8, borderBottomRightRadius: 8 }}>
+                        <a href={`${API_BASE}/voucher/download?file=${encodeURIComponent((log.file_name || '').replace(/[^A-Za-z0-9\-_ |]/g, '') + '.pdf')}`}
+                          target="_blank" rel="noreferrer" style={{ fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6, color: '#1677ff', fontWeight: 500 }}>
+                          <DownloadOutlined /> Download Voucher PDF
+                        </a>
+                      </div>
                     )}
                   </div>
-                  <Space size="small">
-                    <Button type="default" size="middle" icon={<EditOutlined />} onClick={() => handleEditHistory(log.id)}>Restore</Button>
-                    <Popconfirm title="Delete this entry?" onConfirm={() => handleDeleteHistory(log.id)}>
-                      <Button type="text" danger icon={<DeleteOutlined />} />
-                    </Popconfirm>
-                  </Space>
+                )
+              })}
+              {visibleHistory.length < filteredHistory.length && (
+                <div style={{ padding: '12px 16px', textAlign: 'center', color: '#8c8c8c' }}>
+                  Loading more logs...
                 </div>
-              ))}
+              )}
             </div>
           )}
         </div>
@@ -642,9 +796,67 @@ export default function Voucher() {
           </div>
           <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
             {trackingInfo && trackingInfo.initialized ? (
-              <Badge status="processing" text={
-                <Text type="secondary">Next No: <strong style={{ color: '#1890ff' }}>StuFAPs-{new Date().getFullYear()}-{String(trackingInfo.currentValue + 1).padStart(4, '0')}</strong></Text>
-              } style={{ marginRight: 8 }} />
+              editingNextNo ? (
+                <Space size={4} style={{ marginRight: 8 }}>
+                  <Text type="secondary" style={{ whiteSpace: 'nowrap' }}>Next No:</Text>
+                  <InputNumber
+                    size="small"
+                    min={1}
+                    value={nextNoInput}
+                    onChange={setNextNoInput}
+                    onPressEnter={async () => {
+                      if (!nextNoInput || nextNoInput < 1) { message.error('Enter a valid number'); return }
+                      setSettingTracking(true)
+                      try {
+                        const res = await fetch(`${API_BASE}/voucher/set-tracking-start`, {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ startNumber: nextNoInput }),
+                        })
+                        const data = await res.json()
+                        if (data.success) {
+                          message.success(`Tracking number updated to start at ${nextNoInput}`)
+                          loadTrackingInfo()
+                          setEditingNextNo(false)
+                        } else { message.error(data.error || 'Failed') }
+                      } catch { message.error('Failed to update') }
+                      setSettingTracking(false)
+                    }}
+                    style={{ width: 100 }}
+                    autoFocus
+                  />
+                  <Button type="primary" size="small" icon={<CheckOutlined />} loading={settingTracking}
+                    onClick={async () => {
+                      if (!nextNoInput || nextNoInput < 1) { message.error('Enter a valid number'); return }
+                      setSettingTracking(true)
+                      try {
+                        const res = await fetch(`${API_BASE}/voucher/set-tracking-start`, {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ startNumber: nextNoInput }),
+                        })
+                        const data = await res.json()
+                        if (data.success) {
+                          message.success(`Tracking number updated to start at ${nextNoInput}`)
+                          loadTrackingInfo()
+                          setEditingNextNo(false)
+                        } else { message.error(data.error || 'Failed') }
+                      } catch { message.error('Failed to update') }
+                      setSettingTracking(false)
+                    }}
+                  />
+                  <Button size="small" icon={<CloseOutlined />} onClick={() => setEditingNextNo(false)} />
+                </Space>
+              ) : (
+                <Badge status="processing" text={
+                  <Text type="secondary" style={{ cursor: isMasterAdmin ? 'pointer' : 'default' }}
+                    onClick={isMasterAdmin ? () => { setNextNoInput(trackingInfo.currentValue + 1); setEditingNextNo(true) } : undefined}
+                  >
+                    Next No: <strong style={{ color: '#1890ff' }}>StuFAPs-{new Date().getFullYear()}-{String(trackingInfo.currentValue + 1).padStart(4, '0')}</strong>
+                    {isMasterAdmin && <EditOutlined style={{ marginLeft: 6, fontSize: 11, color: '#1890ff' }} />}
+                  </Text>
+                } style={{ marginRight: 8 }} />
+              )
             ) : null}
             <Button onClick={handleClearAll}>Reset</Button>
             <Button
@@ -668,6 +880,15 @@ export default function Voucher() {
             </Button>
           </div>
         </div>
+
+        {restoredFrom && (
+          <Alert
+            type="info" showIcon style={{ marginBottom: 16 }}
+            message={`Restoring from ${restoredFrom}`}
+            description="You are currently editing a restored voucher. The finalized document will show this tracking number sequence, but flag that it was derived from a previous one."
+            action={<Button size="small" onClick={() => setRestoredFrom(null)}>Make Original</Button>}
+          />
+        )}
 
         {/* Tracking Init Alert */}
         {trackingInfo && !trackingInfo.initialized && (
