@@ -944,6 +944,7 @@ export default function SUB_ARO_NTA() {
                                 </div>
                               </>
                             ) : (
+
                               /* For NTA: SUB-ARO Breakdown + Summary */
                               <>
                                 {f.assignments && f.assignments.length > 0 && (
@@ -1159,6 +1160,9 @@ export default function SUB_ARO_NTA() {
                                             </>
                                           )
                                         })()}
+
+                                        
+
                                       </div>
 
                                       {/* Column 2: Total Disbursed */}
@@ -1209,6 +1213,118 @@ export default function SUB_ARO_NTA() {
                                       </div>
                                     </div>
 
+                                    <div style={{ marginTop: 20, marginBottom: 16 }}>
+                                      <Text strong style={{ fontSize: 12, display: 'block', color: '#1F2937', marginBottom: 12 }}>BALANCE REPORT & ANALYTICS</Text>
+                                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16 }}>
+
+                                        {/* Bar Chart - Budget Data */}
+                                        <Card size="small" style={{ borderRadius: 6, background: '#fff', border: '1px solid #D1D5DB' }} styles={{ body: { padding: '12px' } }}>
+                                          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', height: '100%' }}>
+                                            {(() => {
+                                              const totalDisbursed = parseFloat(f.disbursed || 0)
+                                              const remainingCash = parseFloat(f.remaining_cash || 0)
+                                              const budgetChartData = [
+                                                { name: 'Budget', disbursed: totalDisbursed, remaining: remainingCash },
+                                              ]
+                                              return (
+                                                <div>
+                                                  <Text strong style={{ fontSize: 10, display: 'block', textAlign: 'center', marginBottom: 8, color: '#1F2937', fontWeight: 600 }}>ALLOTMENT BALANCE REPORT</Text>
+                                                  <ResponsiveContainer width="100%" height={150}>
+                                                    <BarChart data={budgetChartData} layout="vertical" margin={{ top: 30, right: 30, left: 0, bottom: 10 }}>
+                                                      <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                                                      <XAxis type="number" style={{ fontSize: 8 }} />
+                                                      <YAxis dataKey="name" type="category" style={{ fontSize: 8 }} />
+                                                      <RechartsTooltip formatter={(val) => `₱${parseFloat(val).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} />
+                                                      <Bar dataKey="disbursed" stackId="a" fill="#10B981" name="Disbursed" />
+                                                      <Bar dataKey="remaining" stackId="a" fill="#FCD34D" name="Remaining Cash" />
+                                                      <Legend wrapperStyle={{ fontSize: 8 }} />
+                                                    </BarChart>
+                                                  </ResponsiveContainer>
+                                                </div>
+                                              )
+                                            })()}
+                                          </div>
+                                        </Card>
+
+                                        {/* Pie Chart - Disbursement */}
+                                        <Card size="small" style={{ borderRadius: 6, background: '#fff', border: '1px solid #D1D5DB' }} styles={{ body: { padding: '12px' } }}>
+                                          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', height: '100%' }}>
+                                            {(() => {
+                                              const totalDisbursed = parseFloat(f.assignments?.reduce((sum, item) => sum + (parseFloat(item.disbursed || 0)), 0) || 0)
+                                              const totalBudget = getNTATotalBudgetAllocated(f)
+                                              const remaining = Math.max(totalBudget - totalDisbursed, 0)
+                                              const chartData = [
+                                                { name: 'Disbursed', value: totalDisbursed },
+                                                { name: 'Remaining', value: remaining },
+                                              ]
+                                              const CHART_COLORS = ['#10B981', '#FCD34D']
+                                              return (
+                                                <div>
+                                                  <Text strong style={{ fontSize: 10, display: 'block', textAlign: 'center', marginBottom: 8, color: '#1F2937', fontWeight: 600 }}>NTA DISBURSEMENT PROGRESS</Text>
+                                                  <ResponsiveContainer width="100%" height={150}>
+                                                    <PieChart margin={{ top: 20, right: 15, bottom: 10, left: 15 }}>
+                                                      <Pie
+                                                        data={chartData}
+                                                        cx="50%" cy="45%"
+                                                        innerRadius={25} outerRadius={40}
+                                                        paddingAngle={3}
+                                                        dataKey="value"
+                                                        label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                                                        labelLine={{ stroke: '#d9d9d9', strokeWidth: 1 }}
+                                                        style={{ fontSize: 8 }}
+                                                      >
+                                                        {chartData.map((_, i) => <Cell key={i} fill={CHART_COLORS[i]} />)}
+                                                      </Pie>
+                                                      <RechartsTooltip formatter={(val) => `₱${parseFloat(val).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} />
+                                                      <Legend iconSize={8} iconType="circle" wrapperStyle={{ fontSize: 8 }} />
+                                                    </PieChart>
+                                                  </ResponsiveContainer>
+                                                </div>
+                                              )
+                                            })()}
+                                          </div>
+                                        </Card>
+
+                                        {/* Pie Chart - Grantees */}
+                                        <Card size="small" style={{ borderRadius: 6, background: '#fff', border: '1px solid #D1D5DB' }} styles={{ body: { padding: '12px' } }}>
+                                          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', height: '100%' }}>
+                                            {(() => {
+                                              const totalGrantees = f.assignments?.reduce((sum, item) => sum + (parseInt(item.number_of_grantees || 0)), 0) || 0
+                                              const totalGranted = f.assignments?.reduce((sum, item) => sum + (parseInt(item.granted_count || 0)), 0) || 0
+                                              const notGranted = Math.max(totalGrantees - totalGranted, 0)
+                                              const granteeChartData = [
+                                                { name: 'Granted', value: totalGranted },
+                                                { name: 'Not Granted', value: notGranted },
+                                              ]
+                                              const GRANTEE_COLORS = ['#10B981', '#EF4444']
+                                              return (
+                                                <div>
+                                                  <Text strong style={{ fontSize: 10, display: 'block', textAlign: 'center', marginBottom: 8, color: '#1F2937', fontWeight: 600 }}>GRANTEE DISTRIBUTION</Text>
+                                                  <ResponsiveContainer width="100%" height={150}>
+                                                    <PieChart margin={{ top: 20, right: 15, bottom: 10, left: 15 }}>
+                                                      <Pie
+                                                        data={granteeChartData}
+                                                        cx="50%" cy="45%"
+                                                        innerRadius={25} outerRadius={40}
+                                                        paddingAngle={3}
+                                                        dataKey="value"
+                                                        label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                                                        labelLine={{ stroke: '#d9d9d9', strokeWidth: 1 }}
+                                                        style={{ fontSize: 8 }}
+                                                      >
+                                                        {granteeChartData.map((_, i) => <Cell key={i} fill={GRANTEE_COLORS[i]} />)}
+                                                      </Pie>
+                                                      <RechartsTooltip formatter={(val) => `${val} scholars`} />
+                                                      <Legend iconSize={8} iconType="circle" wrapperStyle={{ fontSize: 8 }} />
+                                                    </PieChart>
+                                                  </ResponsiveContainer>
+                                                </div>
+                                              )
+                                            })()}
+                                          </div>
+                                        </Card>
+                                      </div>
+                                    </div>
 
                                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16, paddingTop: 12, borderTop: '1px solid #E5E7EB', marginTop: 12 }}>
                                       {/* Column 1: Disbursed & Total Obligation */}
@@ -1274,7 +1390,7 @@ export default function SUB_ARO_NTA() {
                         ),
                       }
                     ]}
-                            style={{ border: 'none' }}
+                    style={{ border: 'none' }}
                   />
                 )}
               </Card>
@@ -1284,476 +1400,476 @@ export default function SUB_ARO_NTA() {
       </div>
 
       {/* Upload / Edit Modal */}
-        <Modal
-          title={
-            <div style={{ fontSize: 16, fontWeight: 700, color: '#1f2937' }}>
-              {editingFileId ? `Update ${activeTab === 'NTA' ? 'Notice of Transfer Allocation' : 'Sub-Allotment Release Order'}` : `Upload New ${activeTab === 'NTA' ? 'Notice of Transfer Allocation' : 'Sub-Allotment Release Order'}`}
-            </div>
-          }
-          open={isModalVisible}
-          onOk={form.submit}
-          onCancel={() => {
-            setIsModalVisible(false)
-            setEditingFileId(null)
-            setSubAroBreakdown([])
-            setFilteredSubAroForModal([])
-            setLoadingSubAroFilter(false)
-          }}
-          confirmLoading={loading}
-          width={activeTab === 'NTA' ? 1000 : 520}
-          okText={editingFileId ? 'Save Changes' : 'Upload Document'}
-          cancelText="Cancel"
-          okButtonProps={{ style: { borderRadius: 6 } }}
-          cancelButtonProps={{ style: { borderRadius: 6 } }}
-          styles={{
-            body: { paddingTop: 20 }
-          }}
-        >
-          <Form form={form} layout="vertical" onFinish={handleSubmitFile}>
-            {/* Document File Upload */}
-            <Form.Item label={<span style={{ fontWeight: 600, color: '#1f2937' }}>PDF Document</span>} required={!editingFileId}>
-              <Upload.Dragger
-                fileList={fileList}
-                onChange={({ fileList: fl }) => setFileList(fl.slice(-1))}
-                accept=".pdf"
-                maxCount={1}
-                beforeUpload={() => false}
-                style={{ borderRadius: 6 }}
-              >
-                <p style={{ fontSize: 24, margin: '8px 0 12px', color: '#d1d5db', fontWeight: 300 }}>PDF FILE</p>
-                <p style={{ fontWeight: 500, color: '#1f2937', marginBottom: 4 }}>{editingFileId ? 'Update PDF (optional)' : 'Upload PDF Document'}</p>
-                <p style={{ fontSize: 12, color: '#6b7280' }}>Click to browse or drag and drop PDF file here</p>
-              </Upload.Dragger>
+      <Modal
+        title={
+          <div style={{ fontSize: 16, fontWeight: 700, color: '#1f2937' }}>
+            {editingFileId ? `Update ${activeTab === 'NTA' ? 'Notice of Transfer Allocation' : 'Sub-Allotment Release Order'}` : `Upload New ${activeTab === 'NTA' ? 'Notice of Transfer Allocation' : 'Sub-Allotment Release Order'}`}
+          </div>
+        }
+        open={isModalVisible}
+        onOk={form.submit}
+        onCancel={() => {
+          setIsModalVisible(false)
+          setEditingFileId(null)
+          setSubAroBreakdown([])
+          setFilteredSubAroForModal([])
+          setLoadingSubAroFilter(false)
+        }}
+        confirmLoading={loading}
+        width={activeTab === 'NTA' ? 1000 : 520}
+        okText={editingFileId ? 'Save Changes' : 'Upload Document'}
+        cancelText="Cancel"
+        okButtonProps={{ style: { borderRadius: 6 } }}
+        cancelButtonProps={{ style: { borderRadius: 6 } }}
+        styles={{
+          body: { paddingTop: 20 }
+        }}
+      >
+        <Form form={form} layout="vertical" onFinish={handleSubmitFile}>
+          {/* Document File Upload */}
+          <Form.Item label={<span style={{ fontWeight: 600, color: '#1f2937' }}>PDF Document</span>} required={!editingFileId}>
+            <Upload.Dragger
+              fileList={fileList}
+              onChange={({ fileList: fl }) => setFileList(fl.slice(-1))}
+              accept=".pdf"
+              maxCount={1}
+              beforeUpload={() => false}
+              style={{ borderRadius: 6 }}
+            >
+              <p style={{ fontSize: 24, margin: '8px 0 12px', color: '#d1d5db', fontWeight: 300 }}>PDF FILE</p>
+              <p style={{ fontWeight: 500, color: '#1f2937', marginBottom: 4 }}>{editingFileId ? 'Update PDF (optional)' : 'Upload PDF Document'}</p>
+              <p style={{ fontSize: 12, color: '#6b7280' }}>Click to browse or drag and drop PDF file here</p>
+            </Upload.Dragger>
+          </Form.Item>
+
+          {/* Filename */}
+          <Form.Item name="filename" label={<span style={{ fontWeight: 600, color: '#1f2937' }}>Document Name</span>} rules={[{ required: true, message: 'Please enter document name' }]}>
+            <Input placeholder="e.g., Budget Allocation - January 2024" size="large" style={{ borderRadius: 6 }} />
+          </Form.Item>
+
+          {/* Fiscal Year and Reference Number */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+            <Form.Item name="yearsuffix" label={<span style={{ fontWeight: 600, color: '#1f2937' }}>Fiscal Year</span>} rules={[{ required: true, message: 'Select fiscal year' }]}>
+              <Select placeholder="Select Fiscal Year" onChange={handleFiscalYearChange} size="large" style={{ borderRadius: 6 }}>
+                {fiscalYears.map(fy => (
+                  <Select.Option key={fy.id} value={fy.year_suffix}>
+                    FY {fy.fiscal_year} ({fy.year_suffix})
+                  </Select.Option>
+                ))}
+              </Select>
             </Form.Item>
 
-            {/* Filename */}
-            <Form.Item name="filename" label={<span style={{ fontWeight: 600, color: '#1f2937' }}>Document Name</span>} rules={[{ required: true, message: 'Please enter document name' }]}>
-              <Input placeholder="e.g., Budget Allocation - January 2024" size="large" style={{ borderRadius: 6 }} />
+            <Form.Item
+              name="number_count"
+              label={<span style={{ fontWeight: 600, color: '#1f2937' }}>Reference Number</span>}
+              rules={[{ required: true, message: 'Please enter reference number' }]}
+            >
+              <Input placeholder="e.g., 001" size="large" style={{ borderRadius: 6 }} />
             </Form.Item>
+          </div>
 
-            {/* Fiscal Year and Reference Number */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-              <Form.Item name="yearsuffix" label={<span style={{ fontWeight: 600, color: '#1f2937' }}>Fiscal Year</span>} rules={[{ required: true, message: 'Select fiscal year' }]}>
-                <Select placeholder="Select Fiscal Year" onChange={handleFiscalYearChange} size="large" style={{ borderRadius: 6 }}>
-                  {fiscalYears.map(fy => (
-                    <Select.Option key={fy.id} value={fy.year_suffix}>
-                      FY {fy.fiscal_year} ({fy.year_suffix})
-                    </Select.Option>
-                  ))}
-                </Select>
-              </Form.Item>
+          <Form.Item name="upload_date" label={<span style={{ fontWeight: 600, color: '#1f2937' }}>Upload Date</span>}>
+            <DatePicker style={{ width: '100%', borderRadius: 6 }} size="large" />
+          </Form.Item>
 
-              <Form.Item
-                name="number_count"
-                label={<span style={{ fontWeight: 600, color: '#1f2937' }}>Reference Number</span>}
-                rules={[{ required: true, message: 'Please enter reference number' }]}
-              >
-                <Input placeholder="e.g., 001" size="large" style={{ borderRadius: 6 }} />
-              </Form.Item>
-            </div>
+          {/* SUB-ARO Financial Details */}
+          {activeTab === 'SUB-ARO' ? (
+            <>
+              <div style={{ marginTop: 24, marginBottom: 16, paddingBottom: 12, borderBottom: '2px solid #e5e7eb' }}>
+                <Text strong style={{ fontSize: 13, color: '#1f2937', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Financial Information</Text>
+              </div>
 
-            <Form.Item name="upload_date" label={<span style={{ fontWeight: 600, color: '#1f2937' }}>Upload Date</span>}>
-              <DatePicker style={{ width: '100%', borderRadius: 6 }} size="large" />
-            </Form.Item>
-
-            {/* SUB-ARO Financial Details */}
-            {activeTab === 'SUB-ARO' ? (
-              <>
-                <div style={{ marginTop: 24, marginBottom: 16, paddingBottom: 12, borderBottom: '2px solid #e5e7eb' }}>
-                  <Text strong style={{ fontSize: 13, color: '#1f2937', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Financial Information</Text>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-                  <Form.Item name="budget" label={<span style={{ fontWeight: 600, color: '#1f2937' }}>Fund Transfer</span>}>
-                    <Input placeholder="0.00" type="number" step="0.01" size="large" style={{ borderRadius: 6 }} />
-                  </Form.Item>
-
-                  <Form.Item name="Operational_Cost" label={<span style={{ fontWeight: 600, color: '#1f2937' }}>Operational Cost</span>}>
-                    <Input placeholder="0.00" type="number" step="0.01" size="large" style={{ borderRadius: 6 }} />
-                  </Form.Item>
-                </div>
-
-                <Form.Item name="scholarship_program" label={<span style={{ fontWeight: 600, color: '#1f2937' }}>Scholarship Program</span>}>
-                  <Select placeholder="Select or type scholarship program" allowClear showSearch optionFilterProp="label" size="large" style={{ borderRadius: 6 }}>
-                    {(() => {
-                      const cmspInList = scholarshipPrograms.filter(p => isCmspProgram(p))
-                      const otherProgs = scholarshipPrograms.filter(p => !isCmspProgram(p))
-                      return (
-                        <>
-                          {cmspInList.length > 0 && (
-                            <Select.Option key="CMSP" value="CMSP">
-                              CMSP
-                            </Select.Option>
-                          )}
-                          {otherProgs.length > 0 && (
-                            <Select.OptGroup label="Other Programs">
-                              {otherProgs.map(prog => (
-                                <Select.Option key={prog} value={prog}>
-                                  {prog}
-                                </Select.Option>
-                              ))}
-                            </Select.OptGroup>
-                          )}
-                        </>
-                      )
-                    })()}
-                  </Select>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+                <Form.Item name="budget" label={<span style={{ fontWeight: 600, color: '#1f2937' }}>Fund Transfer</span>}>
+                  <Input placeholder="0.00" type="number" step="0.01" size="large" style={{ borderRadius: 6 }} />
                 </Form.Item>
 
-                <Form.Item name="number_of_grantees" label={<span style={{ fontWeight: 600, color: '#1f2937' }}>Number of Grantees</span>}>
-                  <Input placeholder="e.g., 100" type="number" size="large" style={{ borderRadius: 6 }} />
+                <Form.Item name="Operational_Cost" label={<span style={{ fontWeight: 600, color: '#1f2937' }}>Operational Cost</span>}>
+                  <Input placeholder="0.00" type="number" step="0.01" size="large" style={{ borderRadius: 6 }} />
                 </Form.Item>
-              </>
-            ) : (
-              <>
-                {/* NTA Fields */}
-                <div style={{ marginTop: 24, marginBottom: 16, paddingBottom: 12, borderBottom: '2px solid #e5e7eb' }}>
-                  <Text strong style={{ fontSize: 13, color: '#1f2937', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Budget Information</Text>
-                </div>
+              </div>
 
-                <Form.Item name="scholarship_program" label={<span style={{ fontWeight: 600, color: '#1f2937' }}>Scholarship Program</span>}>
-                  <Select
-                    placeholder="Select or type scholarship program"
-                    allowClear
-                    showSearch
-                    optionFilterProp="label"
-                    onChange={handleScholarshipProgramChange}
-                    size="large"
-                    style={{ borderRadius: 6 }}
-                  >
-                    {(() => {
-                      const cmspInList = scholarshipPrograms.filter(p => isCmspProgram(p))
-                      const otherProgs = scholarshipPrograms.filter(p => !isCmspProgram(p))
-                      return (
-                        <>
-                          {cmspInList.length > 0 && (
-                            <Select.Option key="CMSP" value="CMSP">
-                              CMSP
-                            </Select.Option>
-                          )}
-                          {otherProgs.length > 0 && (
-                            <Select.OptGroup label="Other Programs">
-                              {otherProgs.map(prog => (
-                                <Select.Option key={prog} value={prog}>
-                                  {prog}
-                                </Select.Option>
-                              ))}
-                            </Select.OptGroup>
-                          )}
-                        </>
-                      )
-                    })()}
-                  </Select>
-                </Form.Item>
-
-                <Form.Item name="total_budget" label={<span style={{ fontWeight: 600, color: '#1f2937' }}>Total Budget Allocation</span>} initialValue={0}>
-                  <Input placeholder="0.00" type="number" step="0.01" size="large" style={{ borderRadius: 6 }} onChange={(e) => {
-                    const newBudget = parseFloat(e.target.value) || 0
-                    // Auto-redistribute NTA budget across selected Sub-AROs
-                    if (subAroBreakdown.length > 0) {
-                      setSubAroBreakdown(redistributeNtaBudget(newBudget, subAroBreakdown, editingFileId))
-                    }
-                  }} />
-                </Form.Item>
-
-                {/* Remaining NTA budget indicator */}
-                {(() => {
-                  const ntaBudget = parseFloat(form.getFieldValue('total_budget')) || 0
-                  const allocated = subAroBreakdown.reduce((sum, item) => sum + (parseFloat(item.budget) || 0), 0)
-                  const remaining = ntaBudget - allocated
-                  return ntaBudget > 0 ? (
-                    <div style={{ marginBottom: 16, padding: '8px 12px', background: remaining > 0 ? '#fffbe6' : remaining === 0 ? '#f6ffed' : '#fff2f0', borderRadius: 6, border: `1px solid ${remaining > 0 ? '#ffe58f' : remaining === 0 ? '#b7eb8f' : '#ffccc7'}` }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <Text style={{ fontSize: 12 }}>NTA Budget: <strong>₱{ntaBudget.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</strong></Text>
-                        <Text style={{ fontSize: 12 }}>Allocated: <strong>₱{allocated.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</strong></Text>
-                        <Text style={{ fontSize: 12, color: remaining > 0 ? '#d48806' : remaining === 0 ? '#389e0d' : '#cf1322' }}>
-                          Remaining: <strong>₱{remaining.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</strong>
-                        </Text>
-                      </div>
-                      <Progress
-                        percent={ntaBudget > 0 ? Math.min((allocated / ntaBudget) * 100, 100) : 0}
-                        size="small"
-                        strokeColor={remaining === 0 ? '#52c41a' : '#faad14'}
-                        showInfo={false}
-                        style={{ marginTop: 4 }}
-                      />
-                    </div>
-                  ) : null
-                })()}
-
-                {/* Two-Column Layout: Main Content + Right Sidebar */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 20, marginBottom: 16 }}>
-
+              <Form.Item name="scholarship_program" label={<span style={{ fontWeight: 600, color: '#1f2937' }}>Scholarship Program</span>}>
+                <Select placeholder="Select or type scholarship program" allowClear showSearch optionFilterProp="label" size="large" style={{ borderRadius: 6 }}>
                   {(() => {
-                    const selectedYearSuffix = form.getFieldValue('yearsuffix')
-                    const selectedScholarshipProgram = form.getFieldValue('scholarship_program')
-
-                    if (!selectedYearSuffix || !selectedScholarshipProgram) {
-                      return (
-                        <div style={{
-                          padding: '40px 20px',
-                          textAlign: 'center',
-                          background: '#f9fafb',
-                          borderRadius: 6,
-                          border: '1px solid #e5e7eb'
-                        }}>
-                          <Text type="secondary" style={{ fontSize: 13, display: 'block', marginBottom: 8 }}>
-                            {!selectedYearSuffix && !selectedScholarshipProgram
-                              ? 'Please select a Fiscal Year and Scholarship Program to view available Sub-AROs'
-                              : !selectedYearSuffix
-                                ? 'Please select a Fiscal Year to view available Sub-AROs'
-                                : 'Please select a Scholarship Program to view available Sub-AROs'}
-                          </Text>
-                        </div>
-                      )
-                    }
-
+                    const cmspInList = scholarshipPrograms.filter(p => isCmspProgram(p))
+                    const otherProgs = scholarshipPrograms.filter(p => !isCmspProgram(p))
                     return (
                       <>
-                        {/* Top Row: Available and With Balance side by side */}
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
-                          {/* Left: Available SUB-AROs */}
-                          <div>
-                            <div style={{ marginBottom: 12, paddingBottom: 8, borderBottom: '1px solid #e5e7eb' }}>
-                              <Text strong style={{ fontSize: 13, color: '#1f2937', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Available Sub-AROs</Text>
-                            </div>
-                            <div style={{ border: '1px solid #e5e7eb', borderRadius: 6, padding: 12, maxHeight: 320, overflowY: 'auto', background: '#fafafa', position: 'relative' }}>
-                              {loadingSubAroFilter && (
-                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 100 }}>
-                                  <Spin size="small" style={{ marginRight: 8 }} />
-                                  <Text type="secondary" style={{ fontSize: 12 }}>Loading SUB-AROs...</Text>
-                                </div>
-                              )}
-                              {!loadingSubAroFilter && filteredSubAroForModal.length > 0 ? (
-                                filteredSubAroForModal.map(subAro => {
-                                  const isSelected = subAroBreakdown.some(b => b.sub_aro_id === subAro.id)
-                                  const obligation = parseFloat(subAro.budget || 0) + parseFloat(subAro.Operational_Cost || 0)
-                                  const remainingForNTAs = getSubAroRemainingForNTAs(subAro.id, editingFileId)
-                                  const fullyObligated = isSubAroFullyObligated(subAro.id, editingFileId)
-                                  const totalNtaObligated = getSubAroTotalNtaObligated(subAro.id, editingFileId)
-                                  const obligatedPercent = obligation > 0 ? ((totalNtaObligated / obligation) * 100).toFixed(1) : '0.0'
-                                  const disbursed = parseFloat(subAro.disbursed || 0)
-                                  const fullyDisbursed = obligation > 0 && disbursed >= obligation
-                                  const assignedNtas = getSubAroAssignedNtas(subAro.id, editingFileId)
-                                  const isAssignedToOtherNta = assignedNtas.length > 0
-
-                                  // Hide fully obligated or fully disbursed Sub-AROs unless already selected
-                                  // Also hide Sub-AROs already assigned to other NTAs unless already selected
-                                  if (((fullyObligated || fullyDisbursed) || isAssignedToOtherNta) && !isSelected) return null
-
-                                  const ntaBudget = parseFloat(form.getFieldValue('total_budget')) || 0
-                                  const currentAllocated = subAroBreakdown.reduce((sum, item) => sum + (parseFloat(item.budget) || 0), 0)
-                                  const remainingNtaBudget = ntaBudget - currentAllocated
-
-                                  return (
-                                    <div key={subAro.id} style={{
-                                      marginBottom: 8, padding: '10px', display: 'flex', alignItems: 'flex-start', gap: 10,
-                                      opacity: (fullyObligated || fullyDisbursed) && !isSelected ? 0.6 : 1,
-                                      background: isSelected ? '#f0fdf4' : '#fff',
-                                      borderRadius: 4,
-                                      border: isSelected ? '1px solid #dcfce7' : '1px solid #e5e7eb'
-                                    }}>
-                                      <Checkbox
-                                        checked={isSelected}
-                                        disabled={(fullyObligated || fullyDisbursed) && !isSelected}
-                                        onChange={(e) => {
-                                          if (e.target.checked) {
-                                            // Auto-populate with carryover amount
-                                            const carryover = getCarryoverDetails(subAro.id, editingFileId)
-                                            const allocation = carryover ? carryover.carryoverBalance : Math.min(remainingForNTAs, Math.max(remainingNtaBudget, 0))
-                                            const newBreakdown = [
-                                              ...subAroBreakdown,
-                                              {
-                                                sub_aro_id: subAro.id,
-                                                budget: allocation,
-                                                title: `CHEDRO IV-${subAro.yearsuffix}-${subAro.number_count}`
-                                              }
-                                            ]
-                                            setSubAroBreakdown(newBreakdown)
-                                          } else {
-                                            const newBreakdown = subAroBreakdown.filter(b => b.sub_aro_id !== subAro.id)
-                                            const ntaBudget = parseFloat(form.getFieldValue('total_budget')) || 0
-                                            setSubAroBreakdown(redistributeNtaBudget(ntaBudget, newBreakdown, editingFileId))
-                                          }
-                                        }}
-                                      />
-                                      <div style={{ flex: 1 }}>
-                                        <Text style={{ fontSize: 12, fontWeight: 500, color: '#1f2937', display: 'block', marginBottom: 4 }}>
-                                          CHEDRO IV-{subAro.yearsuffix}-{subAro.number_count}
-                                        </Text>
-                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 6 }}>
-                                          <div>
-                                            <Text type="secondary" style={{ fontSize: 10, display: 'block', marginBottom: 2 }}>Obligation</Text>
-                                            <Text strong style={{ fontSize: 11, color: '#1f2937' }}>₱{obligation.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</Text>
-                                          </div>
-                                          <div>
-                                            <Text type="secondary" style={{ fontSize: 10, display: 'block', marginBottom: 2 }}>Disbursed</Text>
-                                            <Text strong style={{ fontSize: 11, color: '#059669' }}>₱{disbursed.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</Text>
-                                          </div>
-                                          <div>
-                                            <Text type="secondary" style={{ fontSize: 10, display: 'block', marginBottom: 2 }}>Remaining</Text>
-                                            <Text strong style={{ fontSize: 11, color: '#0369a1' }}>₱{(obligation - disbursed).toLocaleString('en-PH', { minimumFractionDigits: 2 })}</Text>
-                                          </div>
-                                        </div>
-                                        {(() => {
-                                          const assignedNtas = getSubAroAssignedNtas(subAro.id, editingFileId)
-                                          return (
-                                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                                              {assignedNtas.length > 0 && (
-                                                <span style={{ fontSize: 10, padding: '2px 8px', background: '#fef3c7', borderRadius: 3, border: '1px solid #fde68a', color: '#92400e' }}>
-                                                  Assigned to: {assignedNtas.map(n => n.reference).join(', ')}
-                                                </span>
-                                              )}
-                                            </div>
-                                          )
-                                        })()}
-                                      </div>
-                                    </div>
-                                  )
-                                })
-                              ) : !loadingSubAroFilter && (
-                                <div style={{ padding: '20px', textAlign: 'center', background: '#f9fafb', color: '#6b7280', fontSize: 12 }}>
-                                  No SUB-AROs available for selected fiscal year
-                                </div>
-                              )}
-                            </div>
-                          </div>
-
-                          {/* Right: SUB-AROs With Balance */}
-                          <div>
-                            <div style={{ marginBottom: 12, paddingBottom: 8, borderBottom: '1px solid #e5e7eb' }}>
-                              <Text strong style={{ fontSize: 13, color: '#1f2937', textTransform: 'uppercase', letterSpacing: '0.5px' }}>SUB-AROs With Balance</Text>
-                            </div>
-                            <div style={{ border: '1px solid #e5e7eb', borderRadius: 6, overflow: 'hidden', background: '#fff', display: 'flex', flexDirection: 'column', maxHeight: 320 }}>
-                              <div style={{ flex: 1, overflowY: 'auto', padding: 12, minHeight: 0 }}>
-                                {(() => {
-                                  // Get selected fiscal year and scholarship program from form
-                                  const selectedYearSuffix = form.getFieldValue('yearsuffix')
-                                  const selectedScholarshipProgram = form.getFieldValue('scholarship_program')
-
-                                  // Filter exceeding_balances by:
-                                  // 1. Remaining balance > 0
-                                  // 2. Fiscal year (yearsuffix) matches selected
-                                  // 3. Scholarship program matches selected (if selected)
-                                  const subarosWithBalance = exceedingBalances
-                                    .filter(item =>
-                                      parseFloat(item.remaining_obligation_balance || 0) > 0 &&
-                                      item.yearsuffix === selectedYearSuffix &&
-                                      (!selectedScholarshipProgram || item.scholarship_program === selectedScholarshipProgram)
-                                    )
-
-                                  // Group by sub_aro_reference, sorted by latest (created_at DESC)
-                                  const grouped = groupSubArosByReference(subarosWithBalance)
-
-                                  return Object.keys(grouped).length > 0 ? (
-                                    Object.keys(grouped).map((subAroRef) => {
-                                      const assignments = grouped[subAroRef]
-                                      const primaryItem = assignments[0]  // Latest/newest (most updated)
-                                      const secondaryItems = assignments.slice(1)  // Older assignments
-                                      const isExpanded = expandedSubAroGroups[subAroRef] || false
-                                      const isSelected = subAroBreakdown.some(b => b.sub_aro_id === primaryItem.sub_aro_id)
-                                      const remainingBalance = parseFloat(primaryItem.remaining_obligation_balance || 0)
-                                      const actualObligation = parseFloat(primaryItem.actual_obligation || 0)
-                                      const ntaBudgetAllocated = parseFloat(primaryItem.nta_budget_allocated || 0)
-
-                                      return (
-                                        <div key={subAroRef}>
-                                          {/* Primary Item: Latest/Newest Assignment */}
-                                          <Tooltip
-                                            title={
-                                              <div style={{ fontSize: 10 }}>
-                                                <div style={{ marginBottom: 6 }}>
-                                                  <div style={{ color: '#ccc', fontSize: 8, marginBottom: 1 }}>ACTUAL OBLIGATION</div>
-                                                  <div style={{ fontSize: 11, color: '#60a5fa', fontWeight: 600 }}>₱{actualObligation.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</div>
-                                                </div>
-                                                <div style={{ marginBottom: 6 }}>
-                                                  <div style={{ color: '#ccc', fontSize: 8, marginBottom: 1 }}>REMAINING OBLIGATION</div>
-                                                  <div style={{ fontSize: 11, color: '#4ade80', fontWeight: 600 }}>₱{remainingBalance.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</div>
-                                                </div>
-                                                <div style={{ marginBottom: 6 }}>
-                                                  <div style={{ color: '#ccc', fontSize: 8, marginBottom: 1 }}>PREV. ALLOC.</div>
-                                                  <div style={{ fontSize: 11, color: '#d8b4fe', fontWeight: 600 }}>₱{ntaBudgetAllocated.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</div>
-                                                </div>
-                                                {primaryItem.nta_reference && (
-                                                  <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid #444', color: '#93c5fd', fontSize: 9 }}>
-                                                    From: NTA {primaryItem.nta_reference}
-                                                  </div>
-                                                )}
-                                              </div>
-                                            }
-                                            placement="left"
-                                          >
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'help', padding: '6px 4px', borderRadius: 3, background: isSelected ? '#f0f9ff' : 'transparent', border: isSelected ? '1px solid #bfdbfe' : '1px solid transparent', marginBottom: 4 }}>
-                                              <Checkbox
-                                                checked={isSelected}
-                                                onChange={(e) => {
-                                                  if (e.target.checked) {
-                                                    const subAroFile = subAroFiles.find(s => s.id === primaryItem.sub_aro_id)
-                                                    const newBreakdown = [
-                                                      ...subAroBreakdown,
-                                                      {
-                                                        sub_aro_id: primaryItem.sub_aro_id,
-                                                        budget: remainingBalance,
-                                                        title: subAroFile ? `CHEDRO IV-${subAroFile.yearsuffix}-${subAroFile.number_count}` : `CHEDRO IV-${primaryItem.sub_aro_reference}`,
-                                                        actual_obligation: actualObligation,
-                                                        nta_budget_allocated: remainingBalance,
-                                                        scholarship_program: primaryItem.scholarship_program
-                                                      }
-                                                    ]
-                                                    setSubAroBreakdown(newBreakdown)
-                                                  } else {
-                                                    const newBreakdown = subAroBreakdown.filter(b => b.sub_aro_id !== primaryItem.sub_aro_id)
-                                                    setSubAroBreakdown(newBreakdown)
-                                                  }
-                                                }}
-                                                onClick={(e) => e.stopPropagation()}
-                                              />
-                                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', alignItems: 'center', flex: 1 }}>
-                                                <div style={{ gridRow: '1 / 3', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-                                                  <Text style={{ fontSize: 12, fontWeight: 600, color: '#1f2937', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                                    CHEDRO IV-{primaryItem.sub_aro_reference}
-                                                  </Text>
-                                                  {secondaryItems.length > 0 && (
-                                                    <Text style={{ fontSize: 9, color: '#9ca3af', marginTop: 2 }} type="secondary">
-                                                      {secondaryItems.length} more
-                                                    </Text>
-                                                  )}
-                                                </div>
-                                                <div>
-                                                  <Text style={{ fontSize: 11, color: '#059669', fontWeight: 600, whiteSpace: 'nowrap' }}>
-                                                    Remaining: <span style={{ fontWeight: 700 }}>₱{remainingBalance.toLocaleString('en-PH', { maximumFractionDigits: 0 })}</span>
-                                                  </Text>
-                                                </div>
-                                                <div>
-                                                  <Text style={{ fontSize: 11, color: '#6b7280', fontWeight: 500, whiteSpace: 'nowrap' }}>
-                                                    NTA: <span style={{ color: '#059669', fontWeight: 600 }}>{primaryItem.nta_reference}</span>
-                                                  </Text>
-                                                </div>
-                                              </div>
-                                            </div>
-                                          </Tooltip>
-                                        </div>
-                                      )
-                                    })
-                                  ) : (
-                                    <div style={{ padding: '16px 12px', textAlign: 'center', color: '#6b7280', fontSize: 11 }}>
-                                      No SUB-AROs with remaining balance available
-                                    </div>
-                                  )
-                                })()}
-                              </div>
-                            </div>
-                          </div>
-                        </div>
+                        {cmspInList.length > 0 && (
+                          <Select.Option key="CMSP" value="CMSP">
+                            CMSP
+                          </Select.Option>
+                        )}
+                        {otherProgs.length > 0 && (
+                          <Select.OptGroup label="Other Programs">
+                            {otherProgs.map(prog => (
+                              <Select.Option key={prog} value={prog}>
+                                {prog}
+                              </Select.Option>
+                            ))}
+                          </Select.OptGroup>
+                        )}
                       </>
                     )
                   })()}
-                </div>
-              </>
-            )}
-          </Form>
-        </Modal>
-      </div>
+                </Select>
+              </Form.Item>
+
+              <Form.Item name="number_of_grantees" label={<span style={{ fontWeight: 600, color: '#1f2937' }}>Number of Grantees</span>}>
+                <Input placeholder="e.g., 100" type="number" size="large" style={{ borderRadius: 6 }} />
+              </Form.Item>
+            </>
+          ) : (
+            <>
+              {/* NTA Fields */}
+              <div style={{ marginTop: 24, marginBottom: 16, paddingBottom: 12, borderBottom: '2px solid #e5e7eb' }}>
+                <Text strong style={{ fontSize: 13, color: '#1f2937', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Budget Information</Text>
+              </div>
+
+              <Form.Item name="scholarship_program" label={<span style={{ fontWeight: 600, color: '#1f2937' }}>Scholarship Program</span>}>
+                <Select
+                  placeholder="Select or type scholarship program"
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  onChange={handleScholarshipProgramChange}
+                  size="large"
+                  style={{ borderRadius: 6 }}
+                >
+                  {(() => {
+                    const cmspInList = scholarshipPrograms.filter(p => isCmspProgram(p))
+                    const otherProgs = scholarshipPrograms.filter(p => !isCmspProgram(p))
+                    return (
+                      <>
+                        {cmspInList.length > 0 && (
+                          <Select.Option key="CMSP" value="CMSP">
+                            CMSP
+                          </Select.Option>
+                        )}
+                        {otherProgs.length > 0 && (
+                          <Select.OptGroup label="Other Programs">
+                            {otherProgs.map(prog => (
+                              <Select.Option key={prog} value={prog}>
+                                {prog}
+                              </Select.Option>
+                            ))}
+                          </Select.OptGroup>
+                        )}
+                      </>
+                    )
+                  })()}
+                </Select>
+              </Form.Item>
+
+              <Form.Item name="total_budget" label={<span style={{ fontWeight: 600, color: '#1f2937' }}>Total Budget Allocation</span>} initialValue={0}>
+                <Input placeholder="0.00" type="number" step="0.01" size="large" style={{ borderRadius: 6 }} onChange={(e) => {
+                  const newBudget = parseFloat(e.target.value) || 0
+                  // Auto-redistribute NTA budget across selected Sub-AROs
+                  if (subAroBreakdown.length > 0) {
+                    setSubAroBreakdown(redistributeNtaBudget(newBudget, subAroBreakdown, editingFileId))
+                  }
+                }} />
+              </Form.Item>
+
+              {/* Remaining NTA budget indicator */}
+              {(() => {
+                const ntaBudget = parseFloat(form.getFieldValue('total_budget')) || 0
+                const allocated = subAroBreakdown.reduce((sum, item) => sum + (parseFloat(item.budget) || 0), 0)
+                const remaining = ntaBudget - allocated
+                return ntaBudget > 0 ? (
+                  <div style={{ marginBottom: 16, padding: '8px 12px', background: remaining > 0 ? '#fffbe6' : remaining === 0 ? '#f6ffed' : '#fff2f0', borderRadius: 6, border: `1px solid ${remaining > 0 ? '#ffe58f' : remaining === 0 ? '#b7eb8f' : '#ffccc7'}` }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Text style={{ fontSize: 12 }}>NTA Budget: <strong>₱{ntaBudget.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</strong></Text>
+                      <Text style={{ fontSize: 12 }}>Allocated: <strong>₱{allocated.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</strong></Text>
+                      <Text style={{ fontSize: 12, color: remaining > 0 ? '#d48806' : remaining === 0 ? '#389e0d' : '#cf1322' }}>
+                        Remaining: <strong>₱{remaining.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</strong>
+                      </Text>
+                    </div>
+                    <Progress
+                      percent={ntaBudget > 0 ? Math.min((allocated / ntaBudget) * 100, 100) : 0}
+                      size="small"
+                      strokeColor={remaining === 0 ? '#52c41a' : '#faad14'}
+                      showInfo={false}
+                      style={{ marginTop: 4 }}
+                    />
+                  </div>
+                ) : null
+              })()}
+
+              {/* Two-Column Layout: Main Content + Right Sidebar */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 20, marginBottom: 16 }}>
+
+                {(() => {
+                  const selectedYearSuffix = form.getFieldValue('yearsuffix')
+                  const selectedScholarshipProgram = form.getFieldValue('scholarship_program')
+
+                  if (!selectedYearSuffix || !selectedScholarshipProgram) {
+                    return (
+                      <div style={{
+                        padding: '40px 20px',
+                        textAlign: 'center',
+                        background: '#f9fafb',
+                        borderRadius: 6,
+                        border: '1px solid #e5e7eb'
+                      }}>
+                        <Text type="secondary" style={{ fontSize: 13, display: 'block', marginBottom: 8 }}>
+                          {!selectedYearSuffix && !selectedScholarshipProgram
+                            ? 'Please select a Fiscal Year and Scholarship Program to view available Sub-AROs'
+                            : !selectedYearSuffix
+                              ? 'Please select a Fiscal Year to view available Sub-AROs'
+                              : 'Please select a Scholarship Program to view available Sub-AROs'}
+                        </Text>
+                      </div>
+                    )
+                  }
+
+                  return (
+                    <>
+                      {/* Top Row: Available and With Balance side by side */}
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
+                        {/* Left: Available SUB-AROs */}
+                        <div>
+                          <div style={{ marginBottom: 12, paddingBottom: 8, borderBottom: '1px solid #e5e7eb' }}>
+                            <Text strong style={{ fontSize: 13, color: '#1f2937', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Available Sub-AROs</Text>
+                          </div>
+                          <div style={{ border: '1px solid #e5e7eb', borderRadius: 6, padding: 12, maxHeight: 320, overflowY: 'auto', background: '#fafafa', position: 'relative' }}>
+                            {loadingSubAroFilter && (
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 100 }}>
+                                <Spin size="small" style={{ marginRight: 8 }} />
+                                <Text type="secondary" style={{ fontSize: 12 }}>Loading SUB-AROs...</Text>
+                              </div>
+                            )}
+                            {!loadingSubAroFilter && filteredSubAroForModal.length > 0 ? (
+                              filteredSubAroForModal.map(subAro => {
+                                const isSelected = subAroBreakdown.some(b => b.sub_aro_id === subAro.id)
+                                const obligation = parseFloat(subAro.budget || 0) + parseFloat(subAro.Operational_Cost || 0)
+                                const remainingForNTAs = getSubAroRemainingForNTAs(subAro.id, editingFileId)
+                                const fullyObligated = isSubAroFullyObligated(subAro.id, editingFileId)
+                                const totalNtaObligated = getSubAroTotalNtaObligated(subAro.id, editingFileId)
+                                const obligatedPercent = obligation > 0 ? ((totalNtaObligated / obligation) * 100).toFixed(1) : '0.0'
+                                const disbursed = parseFloat(subAro.disbursed || 0)
+                                const fullyDisbursed = obligation > 0 && disbursed >= obligation
+                                const assignedNtas = getSubAroAssignedNtas(subAro.id, editingFileId)
+                                const isAssignedToOtherNta = assignedNtas.length > 0
+
+                                // Hide fully obligated or fully disbursed Sub-AROs unless already selected
+                                // Also hide Sub-AROs already assigned to other NTAs unless already selected
+                                if (((fullyObligated || fullyDisbursed) || isAssignedToOtherNta) && !isSelected) return null
+
+                                const ntaBudget = parseFloat(form.getFieldValue('total_budget')) || 0
+                                const currentAllocated = subAroBreakdown.reduce((sum, item) => sum + (parseFloat(item.budget) || 0), 0)
+                                const remainingNtaBudget = ntaBudget - currentAllocated
+
+                                return (
+                                  <div key={subAro.id} style={{
+                                    marginBottom: 8, padding: '10px', display: 'flex', alignItems: 'flex-start', gap: 10,
+                                    opacity: (fullyObligated || fullyDisbursed) && !isSelected ? 0.6 : 1,
+                                    background: isSelected ? '#f0fdf4' : '#fff',
+                                    borderRadius: 4,
+                                    border: isSelected ? '1px solid #dcfce7' : '1px solid #e5e7eb'
+                                  }}>
+                                    <Checkbox
+                                      checked={isSelected}
+                                      disabled={(fullyObligated || fullyDisbursed) && !isSelected}
+                                      onChange={(e) => {
+                                        if (e.target.checked) {
+                                          // Auto-populate with carryover amount
+                                          const carryover = getCarryoverDetails(subAro.id, editingFileId)
+                                          const allocation = carryover ? carryover.carryoverBalance : Math.min(remainingForNTAs, Math.max(remainingNtaBudget, 0))
+                                          const newBreakdown = [
+                                            ...subAroBreakdown,
+                                            {
+                                              sub_aro_id: subAro.id,
+                                              budget: allocation,
+                                              title: `CHEDRO IV-${subAro.yearsuffix}-${subAro.number_count}`
+                                            }
+                                          ]
+                                          setSubAroBreakdown(newBreakdown)
+                                        } else {
+                                          const newBreakdown = subAroBreakdown.filter(b => b.sub_aro_id !== subAro.id)
+                                          const ntaBudget = parseFloat(form.getFieldValue('total_budget')) || 0
+                                          setSubAroBreakdown(redistributeNtaBudget(ntaBudget, newBreakdown, editingFileId))
+                                        }
+                                      }}
+                                    />
+                                    <div style={{ flex: 1 }}>
+                                      <Text style={{ fontSize: 12, fontWeight: 500, color: '#1f2937', display: 'block', marginBottom: 4 }}>
+                                        CHEDRO IV-{subAro.yearsuffix}-{subAro.number_count}
+                                      </Text>
+                                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 6 }}>
+                                        <div>
+                                          <Text type="secondary" style={{ fontSize: 10, display: 'block', marginBottom: 2 }}>Obligation</Text>
+                                          <Text strong style={{ fontSize: 11, color: '#1f2937' }}>₱{obligation.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</Text>
+                                        </div>
+                                        <div>
+                                          <Text type="secondary" style={{ fontSize: 10, display: 'block', marginBottom: 2 }}>Disbursed</Text>
+                                          <Text strong style={{ fontSize: 11, color: '#059669' }}>₱{disbursed.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</Text>
+                                        </div>
+                                        <div>
+                                          <Text type="secondary" style={{ fontSize: 10, display: 'block', marginBottom: 2 }}>Remaining</Text>
+                                          <Text strong style={{ fontSize: 11, color: '#0369a1' }}>₱{(obligation - disbursed).toLocaleString('en-PH', { minimumFractionDigits: 2 })}</Text>
+                                        </div>
+                                      </div>
+                                      {(() => {
+                                        const assignedNtas = getSubAroAssignedNtas(subAro.id, editingFileId)
+                                        return (
+                                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                                            {assignedNtas.length > 0 && (
+                                              <span style={{ fontSize: 10, padding: '2px 8px', background: '#fef3c7', borderRadius: 3, border: '1px solid #fde68a', color: '#92400e' }}>
+                                                Assigned to: {assignedNtas.map(n => n.reference).join(', ')}
+                                              </span>
+                                            )}
+                                          </div>
+                                        )
+                                      })()}
+                                    </div>
+                                  </div>
+                                )
+                              })
+                            ) : !loadingSubAroFilter && (
+                              <div style={{ padding: '20px', textAlign: 'center', background: '#f9fafb', color: '#6b7280', fontSize: 12 }}>
+                                No SUB-AROs available for selected fiscal year
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Right: SUB-AROs With Balance */}
+                        <div>
+                          <div style={{ marginBottom: 12, paddingBottom: 8, borderBottom: '1px solid #e5e7eb' }}>
+                            <Text strong style={{ fontSize: 13, color: '#1f2937', textTransform: 'uppercase', letterSpacing: '0.5px' }}>SUB-AROs With Balance</Text>
+                          </div>
+                          <div style={{ border: '1px solid #e5e7eb', borderRadius: 6, overflow: 'hidden', background: '#fff', display: 'flex', flexDirection: 'column', maxHeight: 320 }}>
+                            <div style={{ flex: 1, overflowY: 'auto', padding: 12, minHeight: 0 }}>
+                              {(() => {
+                                // Get selected fiscal year and scholarship program from form
+                                const selectedYearSuffix = form.getFieldValue('yearsuffix')
+                                const selectedScholarshipProgram = form.getFieldValue('scholarship_program')
+
+                                // Filter exceeding_balances by:
+                                // 1. Remaining balance > 0
+                                // 2. Fiscal year (yearsuffix) matches selected
+                                // 3. Scholarship program matches selected (if selected)
+                                const subarosWithBalance = exceedingBalances
+                                  .filter(item =>
+                                    parseFloat(item.remaining_obligation_balance || 0) > 0 &&
+                                    item.yearsuffix === selectedYearSuffix &&
+                                    (!selectedScholarshipProgram || item.scholarship_program === selectedScholarshipProgram)
+                                  )
+
+                                // Group by sub_aro_reference, sorted by latest (created_at DESC)
+                                const grouped = groupSubArosByReference(subarosWithBalance)
+
+                                return Object.keys(grouped).length > 0 ? (
+                                  Object.keys(grouped).map((subAroRef) => {
+                                    const assignments = grouped[subAroRef]
+                                    const primaryItem = assignments[0]  // Latest/newest (most updated)
+                                    const secondaryItems = assignments.slice(1)  // Older assignments
+                                    const isExpanded = expandedSubAroGroups[subAroRef] || false
+                                    const isSelected = subAroBreakdown.some(b => b.sub_aro_id === primaryItem.sub_aro_id)
+                                    const remainingBalance = parseFloat(primaryItem.remaining_obligation_balance || 0)
+                                    const actualObligation = parseFloat(primaryItem.actual_obligation || 0)
+                                    const ntaBudgetAllocated = parseFloat(primaryItem.nta_budget_allocated || 0)
+
+                                    return (
+                                      <div key={subAroRef}>
+                                        {/* Primary Item: Latest/Newest Assignment */}
+                                        <Tooltip
+                                          title={
+                                            <div style={{ fontSize: 10 }}>
+                                              <div style={{ marginBottom: 6 }}>
+                                                <div style={{ color: '#ccc', fontSize: 8, marginBottom: 1 }}>ACTUAL OBLIGATION</div>
+                                                <div style={{ fontSize: 11, color: '#60a5fa', fontWeight: 600 }}>₱{actualObligation.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</div>
+                                              </div>
+                                              <div style={{ marginBottom: 6 }}>
+                                                <div style={{ color: '#ccc', fontSize: 8, marginBottom: 1 }}>REMAINING OBLIGATION</div>
+                                                <div style={{ fontSize: 11, color: '#4ade80', fontWeight: 600 }}>₱{remainingBalance.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</div>
+                                              </div>
+                                              <div style={{ marginBottom: 6 }}>
+                                                <div style={{ color: '#ccc', fontSize: 8, marginBottom: 1 }}>PREV. ALLOC.</div>
+                                                <div style={{ fontSize: 11, color: '#d8b4fe', fontWeight: 600 }}>₱{ntaBudgetAllocated.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</div>
+                                              </div>
+                                              {primaryItem.nta_reference && (
+                                                <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid #444', color: '#93c5fd', fontSize: 9 }}>
+                                                  From: NTA {primaryItem.nta_reference}
+                                                </div>
+                                              )}
+                                            </div>
+                                          }
+                                          placement="left"
+                                        >
+                                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'help', padding: '6px 4px', borderRadius: 3, background: isSelected ? '#f0f9ff' : 'transparent', border: isSelected ? '1px solid #bfdbfe' : '1px solid transparent', marginBottom: 4 }}>
+                                            <Checkbox
+                                              checked={isSelected}
+                                              onChange={(e) => {
+                                                if (e.target.checked) {
+                                                  const subAroFile = subAroFiles.find(s => s.id === primaryItem.sub_aro_id)
+                                                  const newBreakdown = [
+                                                    ...subAroBreakdown,
+                                                    {
+                                                      sub_aro_id: primaryItem.sub_aro_id,
+                                                      budget: remainingBalance,
+                                                      title: subAroFile ? `CHEDRO IV-${subAroFile.yearsuffix}-${subAroFile.number_count}` : `CHEDRO IV-${primaryItem.sub_aro_reference}`,
+                                                      actual_obligation: actualObligation,
+                                                      nta_budget_allocated: remainingBalance,
+                                                      scholarship_program: primaryItem.scholarship_program
+                                                    }
+                                                  ]
+                                                  setSubAroBreakdown(newBreakdown)
+                                                } else {
+                                                  const newBreakdown = subAroBreakdown.filter(b => b.sub_aro_id !== primaryItem.sub_aro_id)
+                                                  setSubAroBreakdown(newBreakdown)
+                                                }
+                                              }}
+                                              onClick={(e) => e.stopPropagation()}
+                                            />
+                                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', alignItems: 'center', flex: 1 }}>
+                                              <div style={{ gridRow: '1 / 3', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+                                                <Text style={{ fontSize: 12, fontWeight: 600, color: '#1f2937', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                  CHEDRO IV-{primaryItem.sub_aro_reference}
+                                                </Text>
+                                                {secondaryItems.length > 0 && (
+                                                  <Text style={{ fontSize: 9, color: '#9ca3af', marginTop: 2 }} type="secondary">
+                                                    {secondaryItems.length} more
+                                                  </Text>
+                                                )}
+                                              </div>
+                                              <div>
+                                                <Text style={{ fontSize: 11, color: '#059669', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                                                  Remaining: <span style={{ fontWeight: 700 }}>₱{remainingBalance.toLocaleString('en-PH', { maximumFractionDigits: 0 })}</span>
+                                                </Text>
+                                              </div>
+                                              <div>
+                                                <Text style={{ fontSize: 11, color: '#6b7280', fontWeight: 500, whiteSpace: 'nowrap' }}>
+                                                  NTA: <span style={{ color: '#059669', fontWeight: 600 }}>{primaryItem.nta_reference}</span>
+                                                </Text>
+                                              </div>
+                                            </div>
+                                          </div>
+                                        </Tooltip>
+                                      </div>
+                                    )
+                                  })
+                                ) : (
+                                  <div style={{ padding: '16px 12px', textAlign: 'center', color: '#6b7280', fontSize: 11 }}>
+                                    No SUB-AROs with remaining balance available
+                                  </div>
+                                )
+                              })()}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </>
+                  )
+                })()}
+              </div>
+            </>
+          )}
+        </Form>
+      </Modal>
+    </div>
   );
 }
 
