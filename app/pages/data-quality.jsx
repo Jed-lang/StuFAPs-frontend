@@ -11,6 +11,8 @@ import {
   SaveOutlined,
   SyncOutlined,
   CloseOutlined,
+  PlusOutlined,
+  CheckCircleOutlined,
 } from '@ant-design/icons'
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -182,6 +184,79 @@ export default function DataQuality({ readOnly = false, canEdit = false }) {
 
   // Reference data for institution dropdown
   const refData = useReferenceData(true)
+
+  // Bulk Disbursement state
+  const [bulkDisbVisible, setBulkDisbVisible] = useState(false)
+  const [bulkDisbAy, setBulkDisbAy] = useState('')
+  const [bulkDisbSem, setBulkDisbSem] = useState(null)
+  const [bulkDisbPreview, setBulkDisbPreview] = useState(null)
+  const [bulkDisbPreviewing, setBulkDisbPreviewing] = useState(false)
+  const [bulkDisbSubmitting, setBulkDisbSubmitting] = useState(false)
+
+  const handleBulkDisbOpen = () => {
+    setBulkDisbAy('')
+    setBulkDisbSem(null)
+    setBulkDisbPreview(null)
+    setBulkDisbVisible(true)
+  }
+
+  const bulkDisbAyValid = /^\d{4}-\d{4}$/.test(bulkDisbAy.trim()) && (() => {
+    const m = bulkDisbAy.trim().match(/^(\d{4})-(\d{4})$/)
+    return m && Number(m[2]) === Number(m[1]) + 1
+  })()
+
+  const canPreviewBulkDisb = bulkDisbAyValid && bulkDisbSem
+
+  const handleBulkDisbPreview = async () => {
+    if (!canPreviewBulkDisb) return
+    setBulkDisbPreviewing(true)
+    setBulkDisbPreview(null)
+    try {
+      const storedUser = JSON.parse(localStorage.getItem('user') || '{}')
+      const res = await fetch(`${API_URL}/disbursements/bulk-disbursement/preview`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(storedUser?.id ? { 'X-User-Id': String(storedUser.id) } : {}),
+        },
+        body: JSON.stringify({ academic_year: bulkDisbAy.trim(), semester: bulkDisbSem }),
+      })
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}))
+        throw new Error(err.message || 'Failed to preview')
+      }
+      const data = await res.json()
+      setBulkDisbPreview(data)
+    } catch (err) {
+      message.error(err.message || 'Failed to preview bulk disbursement')
+    } finally {
+      setBulkDisbPreviewing(false)
+    }
+  }
+
+  const handleBulkDisbSubmit = async () => {
+    if (!canPreviewBulkDisb || !bulkDisbPreview || bulkDisbPreview.eligible === 0) return
+    setBulkDisbSubmitting(true)
+    try {
+      const storedUser = JSON.parse(localStorage.getItem('user') || '{}')
+      const res = await fetch(`${API_URL}/disbursements/bulk-disbursement/store`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(storedUser?.id ? { 'X-User-Id': String(storedUser.id) } : {}),
+        },
+        body: JSON.stringify({ academic_year: bulkDisbAy.trim(), semester: bulkDisbSem }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.message || 'Failed to create disbursements')
+      message.success(`${data.created_count} disbursement${data.created_count !== 1 ? 's' : ''} created`)
+      setBulkDisbVisible(false)
+    } catch (err) {
+      message.error(err.message || 'Failed to create disbursements')
+    } finally {
+      setBulkDisbSubmitting(false)
+    }
+  }
 
   // Bulk Edit state
   const [bulkEditVisible, setBulkEditVisible] = useState(false)
@@ -1094,6 +1169,15 @@ export default function DataQuality({ readOnly = false, canEdit = false }) {
             <Text style={{ color: '#6b7280', fontSize: 16 }}>Review and fix data issues across student records</Text>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            {isMasterAdmin && (
+              <Button
+                icon={<PlusOutlined />}
+                onClick={handleBulkDisbOpen}
+                style={{ borderColor: '#0891b2', color: '#0891b2', fontWeight: 500 }}
+              >
+                Add Semester
+              </Button>
+            )}
             {!readOnly && canEdit && (
               <Button
                 type="primary"
@@ -1585,6 +1669,107 @@ export default function DataQuality({ readOnly = false, canEdit = false }) {
           </Spin>
         </Card>
       </div>
+
+      {/* Add Semester Modal */}
+      <Modal
+        open={bulkDisbVisible}
+        onCancel={() => setBulkDisbVisible(false)}
+        title={null}
+        width={440}
+        footer={null}
+        destroyOnClose
+      >
+        <div style={{ marginBottom: 20 }}>
+          <Text strong style={{ fontSize: 16, display: 'block', lineHeight: 1.3 }}>Add Semester</Text>
+          <Text type="secondary" style={{ fontSize: 12 }}>Add a disbursement record for all active / on-going students</Text>
+        </div>
+
+        <div style={{ display: 'flex', gap: 12, marginBottom: 16 }}>
+          <div style={{ flex: 1 }}>
+            <Text style={{ fontSize: 12, color: '#8c8c8c', display: 'block', marginBottom: 6 }}>ACADEMIC YEAR</Text>
+            <Input
+              value={bulkDisbAy}
+              onChange={e => { setBulkDisbAy(e.target.value); setBulkDisbPreview(null) }}
+              placeholder="2025-2026"
+              status={bulkDisbAy && !bulkDisbAyValid ? 'error' : undefined}
+            />
+            {bulkDisbAy && !bulkDisbAyValid && (
+              <Text style={{ fontSize: 11, color: '#ff4d4f', marginTop: 2, display: 'block' }}>Must be YYYY-YYYY (consecutive)</Text>
+            )}
+          </div>
+          <div style={{ flex: 1 }}>
+            <Text style={{ fontSize: 12, color: '#8c8c8c', display: 'block', marginBottom: 6 }}>SEMESTER</Text>
+            <Select
+              value={bulkDisbSem}
+              onChange={v => { setBulkDisbSem(v); setBulkDisbPreview(null) }}
+              style={{ width: '100%' }}
+              placeholder="Select"
+              allowClear
+            >
+              <Option value="First">First</Option>
+              <Option value="Second">Second</Option>
+            </Select>
+          </div>
+        </div>
+
+        {/* Preview / Confirm */}
+        {!bulkDisbPreview ? (
+          <Button
+            block
+            onClick={handleBulkDisbPreview}
+            disabled={!canPreviewBulkDisb}
+            loading={bulkDisbPreviewing}
+          >
+            Check Eligible Students
+          </Button>
+        ) : (
+          <div style={{
+            background: bulkDisbPreview.eligible > 0 ? '#f6ffed' : '#fffbe6',
+            border: `1px solid ${bulkDisbPreview.eligible > 0 ? '#b7eb8f' : '#ffe58f'}`,
+            borderRadius: 8, padding: 14, marginBottom: 16,
+          }}>
+            {bulkDisbPreview.eligible > 0 ? (
+              <>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                  <CheckCircleOutlined style={{ color: '#52c41a' }} />
+                  <Text><strong>{bulkDisbPreview.eligible}</strong> student{bulkDisbPreview.eligible !== 1 ? 's' : ''} eligible</Text>
+                </div>
+                {bulkDisbPreview.skipped > 0 && (
+                  <Text style={{ fontSize: 12, color: '#8c8c8c', paddingLeft: 22, display: 'block' }}>
+                    {bulkDisbPreview.skipped} skipped (already have {bulkDisbAy.trim()} – {bulkDisbSem})
+                  </Text>
+                )}
+                {bulkDisbPreview.no_previous_sem > 0 && (
+                  <Text style={{ fontSize: 12, color: '#faad14', paddingLeft: 22, display: 'block' }}>
+                    {bulkDisbPreview.no_previous_sem} excluded (no previous semester)
+                  </Text>
+                )}
+                <Text style={{ fontSize: 11, color: '#8c8c8c', display: 'block', marginTop: 8 }}>
+                  Year level, amount, mode of payment, ATM & account/check no. will be carried forward automatically.
+                </Text>
+              </>
+            ) : (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <WarningOutlined style={{ color: '#faad14' }} />
+                <Text style={{ color: '#ad6800', fontSize: 13 }}>No eligible students found for this semester.</Text>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Footer */}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
+          <Button onClick={() => setBulkDisbVisible(false)}>Cancel</Button>
+          <Button
+            type="primary"
+            disabled={!bulkDisbPreview || bulkDisbPreview.eligible === 0}
+            loading={bulkDisbSubmitting}
+            onClick={handleBulkDisbSubmit}
+          >
+            Add {bulkDisbPreview?.eligible ? `(${bulkDisbPreview.eligible})` : ''}
+          </Button>
+        </div>
+      </Modal>
 
       {/* Find & Replace Modal */}
       <Modal
