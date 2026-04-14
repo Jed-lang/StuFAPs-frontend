@@ -26,11 +26,13 @@ const PROGRAM_AMOUNTS = {
   'HALF PESFA': 30000, 'HALF PESFA-GAD': 30000,
   'COSCHO': 40000,
   'FULL ESTATISTIKOLAR': 40000,
+  'HALF ESTATISTIKOLAR': 30000,
   'SIDA-SGP': 55000,
   'MSRS': 105000,
   'MTP-SP': 105000,
   'ACEF-GIAHEP PHEI': 30000,
   'ACEF-GIAHEP SUC': 20000,
+  'ACEF-GIAHEP LUC': 20000,
 }
 
 const isAcefProgram = (p) => /ACEF/i.test(p)
@@ -38,9 +40,10 @@ const isCoschoProgram = (p) => /COSCHO/i.test(p)
 
 // ACEF institutional type helpers
 const isAcefPhei = (t) => /^Private$/i.test(t)
-const isAcefSuc = (t) => /^(SUC|LUC)$/i.test(t)
-const isValidAcefType = (t) => isAcefPhei(t) || isAcefSuc(t)
-const getAcefGroup = (t) => isAcefPhei(t) ? 'PHEI' : isAcefSuc(t) ? 'SUC' : null
+const isAcefSuc = (t) => /^SUC$/i.test(t)
+const isAcefLuc = (t) => /^LUC$/i.test(t)
+const isValidAcefType = (t) => isAcefPhei(t) || isAcefSuc(t) || isAcefLuc(t)
+const getAcefGroup = (t) => isAcefPhei(t) ? 'PHEI' : isAcefSuc(t) ? 'SUC' : isAcefLuc(t) ? 'LUC' : null
 
 export default function Voucher() {
   const { permissions } = useAuth()
@@ -109,7 +112,7 @@ export default function Voucher() {
       const instType = selectedStudents[0].institutionalType
       if (isAcefPhei(instType)) {
         setCustomAmount(30000)
-      } else if (isAcefSuc(instType)) {
+      } else if (isAcefSuc(instType) || isAcefLuc(instType)) {
         setCustomAmount(20000)
       }
     } else if (isCoschoProgram(program)) {
@@ -763,8 +766,25 @@ export default function Voucher() {
                     {/* Download link */}
                     {log.file_name && (
                       <div style={{ padding: '8px 16px', background: '#fff', borderTop: '1px dashed #f0f0f0', borderBottomLeftRadius: 8, borderBottomRightRadius: 8 }}>
-                        <a href={`${API_BASE}/voucher/download?file=${encodeURIComponent((log.file_name || '').replace(/[^A-Za-z0-9\-_ |]/g, '') + '.pdf')}`}
-                          target="_blank" rel="noreferrer" style={{ fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6, color: '#1677ff', fontWeight: 500 }}>
+                        <a href="#" onClick={async (e) => {
+                          e.preventDefault()
+                          try {
+                            const fileName = log.file_name
+                            const res = await fetch(`${API_BASE}/voucher/download?file=${encodeURIComponent(fileName)}`)
+                            if (!res.ok) throw new Error('Download failed')
+                            const blob = await res.blob()
+                            const url = URL.createObjectURL(blob)
+                            const a = document.createElement('a')
+                            a.href = url
+                            a.download = fileName
+                            document.body.appendChild(a)
+                            a.click()
+                            a.remove()
+                            URL.revokeObjectURL(url)
+                          } catch (err) {
+                            message.error('Failed to download voucher PDF')
+                          }
+                        }} style={{ fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6, color: '#1677ff', fontWeight: 500, cursor: 'pointer' }}>
                           <DownloadOutlined /> Download Voucher PDF
                         </a>
                       </div>
@@ -920,7 +940,7 @@ export default function Voucher() {
           </div>
           <div style={{ flex: '0 1 160px' }}>
             <Text type="secondary" style={{ display: 'block', fontSize: 13, marginBottom: 4 }}>Per Student (₱)</Text>
-            <InputNumber style={{ width: '100%' }} size="large" value={customAmount} onChange={setCustomAmount} formatter={v => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')} />
+            <InputNumber style={{ width: '100%' }} size="large" value={customAmount} onChange={setCustomAmount} formatter={v => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')} disabled={isCoschoProgram(program) || isAcefProgram(program)} />
           </div>
           {isCoschoProgram(program) && (
             <div style={{ flex: '0 0 auto', display: 'flex', alignItems: 'flex-end', paddingBottom: 4 }}>
@@ -1038,52 +1058,51 @@ export default function Voucher() {
       </div>
 
       {/* ─── TEST: Preview All Blade Sheets (comment out when done) ─── */}
-      <AllSheetsPreview />
+      {/*<AllSheetsPreview />*/}
 
     </div>
   )
 }
-
 /* ─── TEST COMPONENT: Preview all blade templates in one PDF ─── */
-function AllSheetsPreview() {
-  const [loading, setLoading] = useState(false)
-  const [url, setUrl] = useState('')
-
-  const loadPreview = async () => {
-    setLoading(true)
-    try {
-      const res = await fetch(`${API_BASE}/voucher/preview-all-sheets`)
-      if (!res.ok) throw new Error('Failed')
-      const blob = await res.blob()
-      setUrl(prev => { if (prev) URL.revokeObjectURL(prev); return URL.createObjectURL(blob) })
-    } catch { message.error('Failed to load sheets preview') }
-    setLoading(false)
-  }
-
-  useEffect(() => () => { if (url) URL.revokeObjectURL(url) }, [])
-
-  return (
-    <Card style={{ margin: 24 }} styles={{ body: { padding: 16 } }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-        <Title level={5} style={{ margin: 0 }}>All Blade Templates Preview (Testing)</Title>
-        <Button onClick={loadPreview} loading={loading} icon={<EyeOutlined />}>
-          {url ? 'Reload' : 'Load All Sheets'}
-        </Button>
-      </div>
-      <Text type="secondary" style={{ display: 'block', marginBottom: 12, fontSize: 12 }}>
-        Each page is labeled with its .blade.php filename — TRACKING, ROUTING_SLIP, CHECKLIST_*, DV_*, ORS_*, Payroll
-      </Text>
-      {url ? (
-        <iframe
-          title="All Sheets Preview"
-          src={url + '#toolbar=0&navpanes=0'}
-          style={{ width: '100%', height: '80vh', border: '1px solid #e8e8e8', borderRadius: 8 }}
-        />
-      ) : (
-        <div style={{ height: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#fafafa', border: '2px dashed #d9d9d9', borderRadius: 8 }}>
-          <Text type="secondary">Click "Load All Sheets" to preview all blade templates</Text>
-        </div>
-      )}
-    </Card>
-  )
-}
+// function AllSheetsPreview() {
+//   const [loading, setLoading] = useState(false)
+//   const [url, setUrl] = useState('')
+//
+//   const loadPreview = async () => {
+//     setLoading(true)
+//     try {
+//       const res = await fetch(`${API_BASE}/voucher/preview-all-sheets`)
+//       if (!res.ok) throw new Error('Failed')
+//       const blob = await res.blob()
+//       setUrl(prev => { if (prev) URL.revokeObjectURL(prev); return URL.createObjectURL(blob) })
+//     } catch { message.error('Failed to load sheets preview') }
+//     setLoading(false)
+//   }
+//
+//   useEffect(() => () => { if (url) URL.revokeObjectURL(url) }, [])
+//
+//   return (
+//     <Card style={{ margin: 24 }} styles={{ body: { padding: 16 } }}>
+//       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+//         <Title level={5} style={{ margin: 0 }}>All Blade Templates Preview (Testing)</Title>
+//         <Button onClick={loadPreview} loading={loading} icon={<EyeOutlined />}>
+//           {url ? 'Reload' : 'Load All Sheets'}
+//         </Button>
+//       </div>
+//       <Text type="secondary" style={{ display: 'block', marginBottom: 12, fontSize: 12 }}>
+//         Each page is labeled with its .blade.php filename — TRACKING, ROUTING_SLIP, CHECKLIST_*, DV_*, ORS_*, Payroll
+//       </Text>
+//       {url ? (
+//         <iframe
+//           title="All Sheets Preview"
+//           src={url + '#toolbar=0&navpanes=0'}
+//           style={{ width: '100%', height: '80vh', border: '1px solid #e8e8e8', borderRadius: 8 }}
+//         />
+//       ) : (
+//         <div style={{ height: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#fafafa', border: '2px dashed #d9d9d9', borderRadius: 8 }}>
+//           <Text type="secondary">Click "Load All Sheets" to preview all blade templates</Text>
+//         </div>
+//       )}
+//     </Card>
+//   )
+// }

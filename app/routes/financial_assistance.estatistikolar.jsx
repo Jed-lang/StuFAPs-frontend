@@ -285,8 +285,8 @@ export default function FinancialAssistanceEstatistikolar() {
   const filterByProgram = (data, programType) => {
     return (Array.isArray(data) ? data : []).filter(p => {
       const programName = normName(p?.scholarship_program_name);
-      if (programType === 'FULL' && programName === 'FSSPESTAT') return true;
-      if (programType === 'HALF' && programName === 'HSSPESTAT') return true;
+      if (programType === 'FULL' && (programName === 'FSSPESTAT' || programName === 'FULLESTAT' || programName === 'FULLE' || programName === 'FULLESTATISTIKOLAR')) return true;
+      if (programType === 'HALF' && (programName === 'HSSPESTAT' || programName === 'HALFESTAT' || programName === 'HALFE' || programName === 'HALFESTATISTIKOLAR')) return true;
       return false;
     });
   };
@@ -330,9 +330,9 @@ export default function FinancialAssistanceEstatistikolar() {
       </div>
 
       <div style={{ padding: '24px', borderBottom: '1px solid #e8eaed' }}>
-        <Text strong style={{ fontSize: 14, color: '#722ed1', display: 'block', marginBottom: 8 }}>FSSP-ESTAT (Full Scholarship)</Text>
+        <Text strong style={{ fontSize: 14, color: '#722ed1', display: 'block', marginBottom: 8 }}>Full ESTAT (Full Scholarship)</Text>
         <StatsCards financialAssistances={fullEstatData} semester={semesterFilter} />
-        <Text strong style={{ fontSize: 14, color: '#eb2f96', display: 'block', marginBottom: 8 }}>HSSP-ESTAT (Half Scholarship)</Text>
+        <Text strong style={{ fontSize: 14, color: '#eb2f96', display: 'block', marginBottom: 8 }}>Half ESTAT (Half Scholarship)</Text>
         <StatsCards financialAssistances={halfEstatData} semester={semesterFilter} />
       </div>
 
