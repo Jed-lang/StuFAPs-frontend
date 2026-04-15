@@ -57,7 +57,10 @@ export default function Profile() {
 
   useEffect(() => {
     if (!user?.id) return
-    fetch(`${API_BASE}/profile?user_id=${user.id}`)
+    const token = localStorage.getItem('auth_token')
+    fetch(`${API_BASE}/profile`, {
+      headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+    })
       .then((r) => r.json())
       .then(setProfile)
       .catch(() => {})
@@ -66,10 +69,11 @@ export default function Profile() {
   const handlePasswordChange = async (values) => {
     setPasswordLoading(true)
     try {
+      const token = localStorage.getItem('auth_token')
       const res = await fetch(`${API_BASE}/profile/change-password`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id: user.id, ...values }),
+        headers: { 'Content-Type': 'application/json', ...(token ? { 'Authorization': `Bearer ${token}` } : {}) },
+        body: JSON.stringify(values),
       })
       const data = await res.json()
       if (!res.ok) {
@@ -89,10 +93,11 @@ export default function Profile() {
   const handleEmailChange = async (values) => {
     setEmailLoading(true)
     try {
+      const token = localStorage.getItem('auth_token')
       const res = await fetch(`${API_BASE}/profile/change-email`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id: user.id, ...values }),
+        headers: { 'Content-Type': 'application/json', ...(token ? { 'Authorization': `Bearer ${token}` } : {}) },
+        body: JSON.stringify(values),
       })
       const data = await res.json()
       if (!res.ok) {

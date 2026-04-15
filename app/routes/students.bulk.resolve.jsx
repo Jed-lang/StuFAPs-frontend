@@ -438,8 +438,8 @@ export default function BulkResolve() {
 
       setMergeProgress({ phase: 'Merging...', percent: 40 })
 
-      const storedUser = JSON.parse(localStorage.getItem('user') || '{}')
-      const userHeaders = { 'Content-Type': 'application/json', ...(storedUser?.id ? { 'X-User-Id': String(storedUser.id) } : {}) }
+      const token = localStorage.getItem('auth_token')
+      const userHeaders = { 'Content-Type': 'application/json', ...(token ? { 'Authorization': `Bearer ${token}` } : {}) }
       const res = await fetch(`${API_BASE}/students/merge-import`, {
         method: 'POST',
         headers: userHeaders,

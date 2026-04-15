@@ -48,10 +48,11 @@ export default function ForceChangePasswordModal({ open, userId, onSuccess }) {
   const handleFinish = async (values) => {
     setLoading(true)
     try {
+      const token = localStorage.getItem('auth_token')
       const res = await fetch(`${API_BASE}/profile/change-password`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id: userId, ...values }),
+        headers: { 'Content-Type': 'application/json', ...(token ? { 'Authorization': `Bearer ${token}` } : {}) },
+        body: JSON.stringify(values),
       })
       const data = await res.json()
       if (!res.ok) {

@@ -231,10 +231,10 @@ export default function DataQualityAccounting({ readOnly = false }) {
           ...(isVirtual ? { academic_year: academicYear, semester: semester } : {})
         }
       })
-      const storedUser = JSON.parse(localStorage.getItem('user') || '{}')
+      const token = localStorage.getItem('auth_token')
       const res = await fetch(`${API_BASE}/disbursements/accounting/bulk-update`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(storedUser?.id ? { 'X-User-Id': String(storedUser.id) } : {}) },
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(token ? { 'Authorization': `Bearer ${token}` } : {}) },
         body: JSON.stringify({ updates }),
       })
       if (!res.ok) throw new Error('Failed to save')

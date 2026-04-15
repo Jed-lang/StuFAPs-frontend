@@ -679,7 +679,7 @@ export default function StudentsIndex() {
   const handleAddDisbursement = async (student) => {
     setAddingDisbursement(student.seq)
     try {
-      const storedUser = JSON.parse(localStorage.getItem('user') || '{}')
+      const token = localStorage.getItem('auth_token')
       const records = student.disbursements || []
       const payload = { student_seq: student.seq }
 
@@ -730,7 +730,7 @@ export default function StudentsIndex() {
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
-          ...(storedUser?.id ? { 'X-User-Id': String(storedUser.id) } : {}),
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
         },
         body: JSON.stringify(payload),
       })
@@ -765,13 +765,13 @@ export default function StudentsIndex() {
   // Delete a single disbursement record
   const handleDeleteDisbursement = async (student, disbRecord) => {
     try {
-      const storedUser = JSON.parse(localStorage.getItem('user') || '{}')
+      const token = localStorage.getItem('auth_token')
       const response = await fetch(`${API_BASE}/disbursements/${disbRecord.id}`, {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
-          ...(storedUser?.id ? { 'X-User-Id': String(storedUser.id) } : {}),
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
         },
       })
       if (!response.ok) {
@@ -804,7 +804,7 @@ export default function StudentsIndex() {
   const handleSaveRow = async (student, disbRecord) => {
     setSavingRow(true)
     try {
-      const storedUser = JSON.parse(localStorage.getItem('user') || '{}')
+      const token = localStorage.getItem('auth_token')
       // Build payload with only changed fields
       const payload = {}
       let hasChanges = false
@@ -839,7 +839,7 @@ export default function StudentsIndex() {
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
-          ...(storedUser?.id ? { 'X-User-Id': String(storedUser.id) } : {}),
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
         },
         body: JSON.stringify(payload),
       })
@@ -1489,10 +1489,10 @@ export default function StudentsIndex() {
   // Handle delete student
   const handleDeleteStudent = async (student) => {
     try {
-      const storedUser = JSON.parse(localStorage.getItem('user') || '{}')
+      const token = localStorage.getItem('auth_token')
       const response = await fetch(`${API_BASE}/students/${student.seq}`, {
         method: 'DELETE',
-        headers: { 'Content-Type': 'application/json', ...(storedUser?.id ? { 'X-User-Id': String(storedUser.id) } : {}) },
+        headers: { 'Content-Type': 'application/json', ...(token ? { 'Authorization': `Bearer ${token}` } : {}) },
       })
       if (!response.ok) throw new Error('Failed to delete student')
       message.success('Student deleted successfully')

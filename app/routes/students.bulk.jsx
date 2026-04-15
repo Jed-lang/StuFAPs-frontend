@@ -1276,7 +1276,7 @@ export default function ImportBulk() {
       const totalStudents = backendData.length
       setUploadProgress({ current: 0, total: totalStudents, done: false, phase: 'Importing...' })
 
-      const storedUser = JSON.parse(localStorage.getItem('user') || '{}')
+      const token = localStorage.getItem('auth_token')
       const bulkBatchId = crypto.randomUUID?.() ?? (
         ([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g, c =>
           (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)
@@ -1284,7 +1284,7 @@ export default function ImportBulk() {
       )
       const userHeaders = {
         'Content-Type': 'application/json',
-        ...(storedUser?.id ? { 'X-User-Id': String(storedUser.id) } : {}),
+        ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
         'X-Bulk-Batch': bulkBatchId,
       }
 

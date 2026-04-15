@@ -167,10 +167,10 @@ export default function LogsIndex() {
       cancelText: 'Cancel',
       onOk: async () => {
         try {
-          const storedUser = JSON.parse(localStorage.getItem('user') || '{}')
+          const token = localStorage.getItem('auth_token')
           const res = await fetch(`${API_URL}/logs/${log.id}/rollback`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', ...(storedUser?.id ? { 'X-User-Id': String(storedUser.id) } : {}) },
+            headers: { 'Content-Type': 'application/json', ...(token ? { 'Authorization': `Bearer ${token}` } : {}) },
           })
           const data = await res.json()
           if (res.ok) {

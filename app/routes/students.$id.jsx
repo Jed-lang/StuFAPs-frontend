@@ -80,12 +80,12 @@ const checkDisbursementConsistency = (disbursements) => {
 // API utility functions
 const api = {
   async request(url, options = {}) {
-    const storedUser = JSON.parse(localStorage.getItem('user') || '{}')
+    const token = localStorage.getItem('auth_token')
     const response = await fetch(`${API_BASE}${url}`, {
       headers: {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
-        ...(storedUser?.id ? { 'X-User-Id': String(storedUser.id) } : {}),
+        ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
         ...options.headers,
       },
       ...options,
