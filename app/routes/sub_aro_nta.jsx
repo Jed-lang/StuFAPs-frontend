@@ -8,7 +8,6 @@ import { useAuth } from '../lib/AuthContext'
 import { useRealtime } from '../lib/useRealtime'
 
 const { Text, Title } = Typography
-const STORAGE_BASE = API_BASE.replace('/api', '/storage')
 
 /* ── CMSP Sub-Programs ── */
 const CMSP_KEYWORDS = ['SSP', 'PESFA']
@@ -446,7 +445,10 @@ export default function SUB_ARO_NTA() {
     }
   }
 
-  const openFile = (path) => window.open(`${STORAGE_BASE}/${path}`, '_blank')
+  const openFile = (file) => {
+    const type = file.filetype === 'NTA' ? 'nta' : 'sub-aro'
+    window.open(`${API_BASE}/files/${type}/${file.id}/download`, '_blank')
+  }
 
   /* ── Sub-ARO NTA obligation tracking ── */
   // Calculate total amount obligated for a Sub-ARO across ALL NTAs
@@ -778,7 +780,7 @@ export default function SUB_ARO_NTA() {
                     <Tooltip title={`Click to open: ${f.filename}`} placement="top">
                       <Text
                         style={{ fontSize: 12, color: '#3b82f6', cursor: 'pointer', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
-                        onClick={() => openFile(f.file)}
+                        onClick={() => openFile(f)}
                       >
                         {f.filename}
                       </Text>

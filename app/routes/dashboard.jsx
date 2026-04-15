@@ -364,6 +364,45 @@ export default function Dashboard() {
       </Card>
       <div style={{ marginBottom: 16 }} />
 
+      {/* ── Data Quality Progress ── */}
+      <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
+        {[
+          { key: 'stufaps', label: 'StuFAPs', icon: <FileTextOutlined style={{ fontSize: 18, color: '#3b82f6' }} />, color: '#3b82f6', path: '/data-quality' },
+          { key: 'accounting', label: 'Accounting', icon: <AuditOutlined style={{ fontSize: 18, color: '#7c3aed' }} />, color: '#7c3aed', path: '/data-quality/accounting' },
+          { key: 'cashier', label: 'Cashier', icon: <WalletOutlined style={{ fontSize: 18, color: '#0891b2' }} />, color: '#0891b2', path: '/data-quality/cashier' },
+        ].map(({ key, label, icon, color, path }) => {
+          const dq = data.dataQuality[key] || { total: 0, incomplete: 0, complete: 0 }
+          const p = dq.total > 0 ? Math.round((dq.complete / dq.total) * 100) : 0
+          return (
+            <Col xs={24} md={8} key={key}>
+              <Card style={{ ...sectionCardStyle, cursor: 'pointer' }} styles={{ body: { padding: '20px 24px' } }} onClick={() => navigate(path)} hoverable>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
+                  <div style={{ width: 36, height: 36, borderRadius: 8, background: color + '12', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    {icon}
+                  </div>
+                  <Text strong style={{ fontSize: 15 }}>{label}</Text>
+                </div>
+                <Progress percent={p} strokeColor={color} trailColor="#f0f0f0" format={(p) => p + '%'} />
+                <Row gutter={16} style={{ marginTop: 12 }}>
+                  <Col span={8}>
+                    <Text style={{ color: '#8c8c8c', fontSize: 12, display: 'block' }}>Total</Text>
+                    <Text strong style={{ fontSize: 16 }}>{dq.total.toLocaleString()}</Text>
+                  </Col>
+                  <Col span={8}>
+                    <Text style={{ color: '#8c8c8c', fontSize: 12, display: 'block' }}>Complete</Text>
+                    <Text strong style={{ fontSize: 16, color: '#16a34a' }}>{dq.complete.toLocaleString()}</Text>
+                  </Col>
+                  <Col span={8}>
+                    <Text style={{ color: '#8c8c8c', fontSize: 12, display: 'block' }}>Incomplete</Text>
+                    <Text strong style={{ fontSize: 16, color: '#d4380d' }}>{dq.incomplete.toLocaleString()}</Text>
+                  </Col>
+                </Row>
+              </Card>
+            </Col>
+          )
+        })}
+      </Row>
+
       {/* ── Charts: Status + Programs ── */}
       <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
         <Col xs={24} lg={10}>
@@ -745,45 +784,6 @@ export default function Dashboard() {
             )}
           </Card>
         </Col>
-      </Row>
-
-      {/* ── Data Quality Progress ── */}
-      <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
-        {[
-          { key: 'stufaps', label: 'StuFAPs', icon: <FileTextOutlined style={{ fontSize: 18, color: '#3b82f6' }} />, color: '#3b82f6', path: '/data-quality' },
-          { key: 'accounting', label: 'Accounting', icon: <AuditOutlined style={{ fontSize: 18, color: '#7c3aed' }} />, color: '#7c3aed', path: '/data-quality/accounting' },
-          { key: 'cashier', label: 'Cashier', icon: <WalletOutlined style={{ fontSize: 18, color: '#0891b2' }} />, color: '#0891b2', path: '/data-quality/cashier' },
-        ].map(({ key, label, icon, color, path }) => {
-          const dq = data.dataQuality[key] || { total: 0, incomplete: 0, complete: 0 }
-          const p = dq.total > 0 ? Math.round((dq.complete / dq.total) * 100) : 0
-          return (
-            <Col xs={24} md={8} key={key}>
-              <Card style={{ ...sectionCardStyle, cursor: 'pointer' }} styles={{ body: { padding: '20px 24px' } }} onClick={() => navigate(path)} hoverable>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-                  <div style={{ width: 36, height: 36, borderRadius: 8, background: color + '12', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    {icon}
-                  </div>
-                  <Text strong style={{ fontSize: 15 }}>{label}</Text>
-                </div>
-                <Progress percent={p} strokeColor={color} trailColor="#f0f0f0" format={(p) => p + '%'} />
-                <Row gutter={16} style={{ marginTop: 12 }}>
-                  <Col span={8}>
-                    <Text style={{ color: '#8c8c8c', fontSize: 12, display: 'block' }}>Total</Text>
-                    <Text strong style={{ fontSize: 16 }}>{dq.total.toLocaleString()}</Text>
-                  </Col>
-                  <Col span={8}>
-                    <Text style={{ color: '#8c8c8c', fontSize: 12, display: 'block' }}>Complete</Text>
-                    <Text strong style={{ fontSize: 16, color: '#16a34a' }}>{dq.complete.toLocaleString()}</Text>
-                  </Col>
-                  <Col span={8}>
-                    <Text style={{ color: '#8c8c8c', fontSize: 12, display: 'block' }}>Incomplete</Text>
-                    <Text strong style={{ fontSize: 16, color: '#d4380d' }}>{dq.incomplete.toLocaleString()}</Text>
-                  </Col>
-                </Row>
-              </Card>
-            </Col>
-          )
-        })}
       </Row>
 
       {/* ── Warnings Table ── */}
