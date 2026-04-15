@@ -405,7 +405,9 @@ export default function Voucher() {
   }
 
   // ─── Live Preview ───
-  const canGenerate = Boolean(schoolYear && semester && program && customAmount && selectedStudents.length > 0 && trackingInfo?.initialized)
+  const filtersComplete = Boolean(schoolYear && semester && program && customAmount && trackingInfo?.initialized)
+  const canGenerate = Boolean(filtersComplete && selectedStudents.length > 0)
+  const canFinalize = Boolean(canGenerate && pdfPreviewUrl && !previewStale && !generating)
 
   const generatePreview = useCallback(async () => {
     if (!canGenerate) return
@@ -888,21 +890,23 @@ export default function Voucher() {
               icon={<SyncOutlined spin={generating} />}
               onClick={generatePreview}
               loading={generating}
-              disabled={!canGenerate || accepting}
+              disabled={!canGenerate || accepting || !filtersComplete}
             >
               {previewStale || !pdfPreviewUrl ? 'Refresh Preview' : 'Preview Ready'}
             </Button>
-            <Button
-              type="primary"
-              size="large"
-              icon={<CheckCircleOutlined />}
-              onClick={handleFinalize}
-              loading={accepting}
-              disabled={!canGenerate || generating || (trackingInfo && !trackingInfo.initialized)}
-              style={{ background: '#52c41a', borderColor: '#52c41a' }}
-            >
-              Finalize & Download
-            </Button>
+            <Tooltip title={canGenerate && !canFinalize ? 'Preview the voucher first before finalizing' : !filtersComplete ? 'Complete all filters first' : !selectedStudents.length ? 'Add students first' : ''}>
+              <Button
+                type="primary"
+                size="large"
+                icon={<CheckCircleOutlined />}
+                onClick={handleFinalize}
+                loading={accepting}
+                disabled={!canFinalize}
+                style={{ background: '#52c41a', borderColor: '#52c41a' }}
+              >
+                Finalize & Download
+              </Button>
+            </Tooltip>
           </div>
         </div>
 

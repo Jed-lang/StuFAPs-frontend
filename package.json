@@ -28,7 +28,6 @@
     "recharts": "^3.6.0",
     "swr": "^2.3.0",
     "use-debounce": "^10.0.4",
-    "xlsx": "^0.18.5",
     "xlsx-js-style": "^1.2.0"
   },
   "devDependencies": {

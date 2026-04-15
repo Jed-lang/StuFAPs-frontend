@@ -212,12 +212,12 @@ export default function DataQuality({ readOnly = false, canEdit = false }) {
     setBulkDisbPreviewing(true)
     setBulkDisbPreview(null)
     try {
-      const storedUser = JSON.parse(localStorage.getItem('user') || '{}')
+      const token = localStorage.getItem('auth_token')
       const res = await fetch(`${API_URL}/disbursements/bulk-disbursement/preview`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(storedUser?.id ? { 'X-User-Id': String(storedUser.id) } : {}),
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({ academic_year: bulkDisbAy.trim(), semester: bulkDisbSem }),
       })
@@ -238,12 +238,12 @@ export default function DataQuality({ readOnly = false, canEdit = false }) {
     if (!canPreviewBulkDisb || !bulkDisbPreview || bulkDisbPreview.eligible === 0) return
     setBulkDisbSubmitting(true)
     try {
-      const storedUser = JSON.parse(localStorage.getItem('user') || '{}')
+      const token = localStorage.getItem('auth_token')
       const res = await fetch(`${API_URL}/disbursements/bulk-disbursement/store`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(storedUser?.id ? { 'X-User-Id': String(storedUser.id) } : {}),
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({ academic_year: bulkDisbAy.trim(), semester: bulkDisbSem }),
       })
@@ -334,10 +334,10 @@ export default function DataQuality({ readOnly = false, canEdit = false }) {
     if (!canSubmitBulk) return
     setBulkSubmitting(true)
     try {
-      const storedUser = JSON.parse(localStorage.getItem('user') || '{}')
+      const token = localStorage.getItem('auth_token')
       const res = await fetch(`${API_URL}/students/bulk-update-field`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(storedUser?.id ? { 'X-User-Id': String(storedUser.id) } : {}) },
+        headers: { 'Content-Type': 'application/json', ...(token ? { 'Authorization': `Bearer ${token}` } : {}) },
         body: JSON.stringify({ field: bulkField, old_value: bulkOldValue, new_value: bulkNewValue.trim() }),
       })
       const data = await res.json()
@@ -611,10 +611,10 @@ export default function DataQuality({ readOnly = false, canEdit = false }) {
     
     setSavingBulkAward(true)
     try {
-      const storedUser = JSON.parse(localStorage.getItem('user') || '{}')
+      const token = localStorage.getItem('auth_token')
       const res = await fetch(`${API_URL}/students/bulk-update-award-number`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(storedUser?.id ? { 'X-User-Id': String(storedUser.id) } : {}) },
+        headers: { 'Content-Type': 'application/json', ...(token ? { 'Authorization': `Bearer ${token}` } : {}) },
         body: JSON.stringify({ updates }),
       })
       const data = await res.json()
@@ -650,10 +650,10 @@ export default function DataQuality({ readOnly = false, canEdit = false }) {
     
     setSavingBulkLrn(true)
     try {
-      const storedUser = JSON.parse(localStorage.getItem('user') || '{}')
+      const token = localStorage.getItem('auth_token')
       const res = await fetch(`${API_URL}/students/bulk-update-lrn`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(storedUser?.id ? { 'X-User-Id': String(storedUser.id) } : {}) },
+        headers: { 'Content-Type': 'application/json', ...(token ? { 'Authorization': `Bearer ${token}` } : {}) },
         body: JSON.stringify({ updates }),
       })
       const data = await res.json()
@@ -689,10 +689,10 @@ export default function DataQuality({ readOnly = false, canEdit = false }) {
     
     setSavingBulkStatus(true)
     try {
-      const storedUser = JSON.parse(localStorage.getItem('user') || '{}')
+      const token = localStorage.getItem('auth_token')
       const res = await fetch(`${API_URL}/students/bulk-update-status`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(storedUser?.id ? { 'X-User-Id': String(storedUser.id) } : {}) },
+        headers: { 'Content-Type': 'application/json', ...(token ? { 'Authorization': `Bearer ${token}` } : {}) },
         body: JSON.stringify({ updates }),
       })
       const data = await res.json()
@@ -732,7 +732,7 @@ export default function DataQuality({ readOnly = false, canEdit = false }) {
   const handleSaveDisbRow = useCallback(async (student, disbRecord) => {
     setSavingDisbRow(true)
     try {
-      const storedUser = JSON.parse(localStorage.getItem('user') || '{}')
+      const token = localStorage.getItem('auth_token')
       const payload = {}
       let hasChanges = false
       STUFAPS_EDITABLE_FIELDS.forEach(f => {
@@ -765,7 +765,7 @@ export default function DataQuality({ readOnly = false, canEdit = false }) {
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
-          ...(storedUser?.id ? { 'X-User-Id': String(storedUser.id) } : {}),
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
         },
         body: JSON.stringify(payload),
       })
@@ -893,10 +893,10 @@ export default function DataQuality({ readOnly = false, canEdit = false }) {
     
     setSavingBulkInstitution(true)
     try {
-      const storedUser = JSON.parse(localStorage.getItem('user') || '{}')
+      const token = localStorage.getItem('auth_token')
       const res = await fetch(`${API_URL}/students/bulk-update-institution`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(storedUser?.id ? { 'X-User-Id': String(storedUser.id) } : {}) },
+        headers: { 'Content-Type': 'application/json', ...(token ? { 'Authorization': `Bearer ${token}` } : {}) },
         body: JSON.stringify({ updates }),
       })
       const data = await res.json()

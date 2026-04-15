@@ -223,7 +223,7 @@ export default function Dashboard() {
 
   useEffect(() => { fetchDashboard(); fetchAnalytics() }, [])
 
-  useRealtime('*', (silent) => { fetchDashboard(filters, silent); fetchAnalytics() })
+  useRealtime(['Student', 'Disbursement'], (silent) => { fetchDashboard(filters, silent); fetchAnalytics() })
 
   const handleFilterChange = (key, value) => {
     const f = { ...filters, [key]: value }
