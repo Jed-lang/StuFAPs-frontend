@@ -676,19 +676,80 @@ export default function SUB_ARO_NTA() {
       {/* Toolbar: Tab + Fiscal Year + Search */}
       <div style={{ padding: '20px 24px', background: '#fff', borderBottom: '2px solid #e5e7eb' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {/* Tab Section */}
+          {/* Tab Section - Large Clickable Cards */}
           <div>
-            <Text style={{ fontSize: 12, fontWeight: 600, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: 8 }}>Document Type</Text>
-            <Segmented
-              block
-              value={activeTab}
-              onChange={(v) => { setActiveTab(v); setSearchQuery(''); fetchAll() }}
-              options={[
-                { label: <span style={{ fontSize: 13, fontWeight: 500 }}>Sub Allotment Release Order <Tag style={{ marginLeft: 8, fontSize: 11, backgroundColor: '#eef2ff', color: '#3730a3', border: 'none' }}>{fileCounts['SUB-ARO']}</Tag></span>, value: 'SUB-ARO' },
-                { label: <span style={{ fontSize: 13, fontWeight: 500 }}>Notice of Transfer Allocation <Tag style={{ marginLeft: 8, fontSize: 11, backgroundColor: '#f0fdf4', color: '#15803d', border: 'none' }}>{fileCounts.NTA}</Tag></span>, value: 'NTA' },
-              ]}
-              style={{ background: '#f3f4f6' }}
-            />
+            <Text style={{ fontSize: 12, fontWeight: 600, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: 12 }}>Select Document View</Text>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+              {/* SUB-ARO Tab */}
+              <div 
+                onClick={() => { setActiveTab('SUB-ARO'); setSearchQuery(''); fetchAll() }}
+                style={{ 
+                  cursor: 'pointer', 
+                  background: activeTab === 'SUB-ARO' ? '#f0f4ff' : '#ffffff',
+                  border: activeTab === 'SUB-ARO' ? '2px solid #3b82f6' : '1px solid #e5e7eb',
+                  borderRadius: '10px',
+                  padding: '16px 20px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  transition: 'all 0.2s ease',
+                  boxShadow: activeTab === 'SUB-ARO' ? '0 4px 12px rgba(59, 130, 246, 0.15)' : '0 1px 2px rgba(0,0,0,0.05)'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                  <div style={{ 
+                    background: activeTab === 'SUB-ARO' ? '#3b82f6' : '#f3f4f6', 
+                    color: activeTab === 'SUB-ARO' ? '#ffffff' : '#9ca3af',
+                    width: '44px', height: '44px', borderRadius: '10px', 
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px' 
+                  }}>
+                    <FilePdfOutlined />
+                  </div>
+                  <div style={{ paddingTop: 2 }}>
+                    <Text strong style={{ fontSize: '16px', color: activeTab === 'SUB-ARO' ? '#1e3a8a' : '#4b5563', display: 'block', lineHeight: 1.2 }}>SUB-ARO</Text>
+                    <Text type="secondary" style={{ fontSize: '13px', color: activeTab === 'SUB-ARO' ? '#3b82f6' : '#9ca3af' }}>Sub-Allotment Release Order</Text>
+                  </div>
+                </div>
+                <Tag style={{ fontSize: '14px', padding: '4px 12px', fontWeight: 600, backgroundColor: activeTab === 'SUB-ARO' ? '#3b82f6' : '#f3f4f6', color: activeTab === 'SUB-ARO' ? '#ffffff' : '#6b7280', border: 'none', borderRadius: '20px' }}>
+                  {fileCounts['SUB-ARO']} files
+                </Tag>
+              </div>
+
+              {/* NTA Tab */}
+              <div 
+                onClick={() => { setActiveTab('NTA'); setSearchQuery(''); fetchAll() }}
+                style={{ 
+                  cursor: 'pointer', 
+                  background: activeTab === 'NTA' ? '#f0fdf4' : '#ffffff',
+                  border: activeTab === 'NTA' ? '2px solid #22c55e' : '1px solid #e5e7eb',
+                  borderRadius: '10px',
+                  padding: '16px 20px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  transition: 'all 0.2s ease',
+                  boxShadow: activeTab === 'NTA' ? '0 4px 12px rgba(34, 197, 94, 0.15)' : '0 1px 2px rgba(0,0,0,0.05)'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                  <div style={{ 
+                    background: activeTab === 'NTA' ? '#22c55e' : '#f3f4f6', 
+                    color: activeTab === 'NTA' ? '#ffffff' : '#9ca3af',
+                    width: '44px', height: '44px', borderRadius: '10px', 
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px' 
+                  }}>
+                    <FilePdfOutlined />
+                  </div>
+                  <div style={{ paddingTop: 2 }}>
+                    <Text strong style={{ fontSize: '16px', color: activeTab === 'NTA' ? '#14532d' : '#4b5563', display: 'block', lineHeight: 1.2 }}>NTA</Text>
+                    <Text type="secondary" style={{ fontSize: '13px', color: activeTab === 'NTA' ? '#22c55e' : '#9ca3af' }}>Notice of Transfer Allocation</Text>
+                  </div>
+                </div>
+                <Tag style={{ fontSize: '14px', padding: '4px 12px', fontWeight: 600, backgroundColor: activeTab === 'NTA' ? '#22c55e' : '#f3f4f6', color: activeTab === 'NTA' ? '#ffffff' : '#6b7280', border: 'none', borderRadius: '20px' }}>
+                  {fileCounts.NTA} files
+                </Tag>
+              </div>
+            </div>
           </div>
 
           {/* Filters Row */}
@@ -737,21 +798,29 @@ export default function SUB_ARO_NTA() {
       <div style={{ padding: '24px' }}>
         {/* Section Header */}
         <div style={{ marginBottom: 24 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
-            <div style={{ width: 4, height: 24, background: '#3b82f6', borderRadius: 2 }}></div>
-            <Text strong style={{ fontSize: 16, color: '#1f2937' }}>
+          <div style={{ 
+            display: 'flex', 
+            alignItems: 'center', 
+            gap: 12, 
+            marginBottom: 8, 
+            padding: '16px 20px', 
+            background: activeTab === 'SUB-ARO' ? '#f0f4ff' : '#f0fdf4', 
+            borderRadius: 8, 
+            border: activeTab === 'SUB-ARO' ? '1px solid #bfdbfe' : '1px solid #bbf7d0' 
+          }}>
+            <div style={{ width: 6, height: 28, background: activeTab === 'SUB-ARO' ? '#3b82f6' : '#22c55e', borderRadius: 3 }}></div>
+            <Text strong style={{ fontSize: 18, color: activeTab === 'SUB-ARO' ? '#1e3a8a' : '#14532d', margin: 0 }}>
               {activeTab === 'SUB-ARO' ? 'Sub Allotment Release Orders' : 'Notices of Transfer Allocation'}
             </Text>
             {selectedFYObj && (
-              <span style={{ padding: '4px 12px', background: '#eff6ff', borderRadius: 4, border: '1px solid #bfdbfe' }}>
-                <Text style={{ fontSize: 12, color: '#3b82f6', fontWeight: 500 }}>Fiscal Year {selectedFYObj.fiscal_year}</Text>
+              <span style={{ padding: '6px 14px', background: activeTab === 'SUB-ARO' ? '#dbeafe' : '#dcfce7', borderRadius: 20, border: activeTab === 'SUB-ARO' ? '1px solid #bfdbfe' : '1px solid #bbf7d0' }}>
+                <Text style={{ fontSize: 13, color: activeTab === 'SUB-ARO' ? '#1d4ed8' : '#166534', fontWeight: 600 }}>Fiscal Year {selectedFYObj.fiscal_year}</Text>
               </span>
             )}
-            <Text type="secondary" style={{ fontSize: 12, marginLeft: 'auto' }}>
+            <Text type="secondary" style={{ fontSize: 14, marginLeft: 'auto', fontWeight: 500, color: activeTab === 'SUB-ARO' ? '#3b82f6' : '#22c55e' }}>
               {filteredFiles.length} document{filteredFiles.length !== 1 ? 's' : ''} found
             </Text>
           </div>
-          <div style={{ height: 1, background: '#e5e7eb' }}></div>
         </div>
 
         {/* File grid */}
