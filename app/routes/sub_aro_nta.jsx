@@ -4,6 +4,7 @@ import { InboxOutlined, DeleteOutlined, FilePdfOutlined, SearchOutlined, UploadO
 import dayjs from 'dayjs'
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip as RechartsTooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts'
 import { API_BASE } from '../lib/config'
+import { getApiHeaders } from '../lib/apiHeaders'
 import { useAuth } from '../lib/AuthContext'
 import { useRealtime } from '../lib/useRealtime'
 
@@ -90,15 +91,17 @@ export default function SUB_ARO_NTA() {
   /* ── Fetch ── */
   const fetchAll = useCallback(async () => {
     try {
+      const headers = getApiHeaders()
+      const safeFetch = (url) => fetch(url, { headers }).then(r => { if (!r.ok) throw new Error(r.status); return r.json() }).catch(() => null)
       const [fyRes, subAroRes, ntaRes, filterRes, exceedingRes] = await Promise.all([
-        fetch(`${API_BASE}/fiscal-years`).then(r => r.json()),
-        fetch(`${API_BASE}/files/sub-aro`).then(r => r.json()),
-        fetch(`${API_BASE}/files/nta`).then(r => r.json()),
-        fetch(`${API_BASE}/students/filter-options`).then(r => r.json()),
-        fetch(`${API_BASE}/files/nta/exceeding-balances/distinct`).then(r => r.json()),
+        safeFetch(`${API_BASE}/fiscal-years`),
+        safeFetch(`${API_BASE}/files/sub-aro`),
+        safeFetch(`${API_BASE}/files/nta`),
+        safeFetch(`${API_BASE}/students/filter-options`),
+        safeFetch(`${API_BASE}/files/nta/exceeding-balances/distinct`),
       ])
       setFiscalYears(Array.isArray(fyRes) ? fyRes : [])
-      setScholarshipPrograms(filterRes.scholarshipPrograms || [])
+      setScholarshipPrograms(filterRes?.scholarshipPrograms || [])
       setExceedingBalances(Array.isArray(exceedingRes) ? exceedingRes : [])
 
       const subAroFilesArray = (Array.isArray(subAroRes) ? subAroRes : [])
@@ -248,7 +251,7 @@ export default function SUB_ARO_NTA() {
       const latest = fiscalYears.length > 0 ? Math.max(...fiscalYears.map(fy => parseInt(fy.fiscal_year))) : 2020
       const res = await fetch(`${API_BASE}/fiscal-years`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        headers: getApiHeaders(),
         body: JSON.stringify({ fiscal_year: String(latest + 1) }),
       })
       if (!res.ok) throw new Error()
@@ -317,9 +320,13 @@ export default function SUB_ARO_NTA() {
 
       console.log(`Uploading to: ${url}`, { endpoint, editing: !!editingFileId, fileCount: fileList.length })
 
+      const token = localStorage.getItem('auth_token')
       const res = await fetch(url, {
         method: 'POST',
-        headers: { 'Accept': 'application/json' },
+        headers: {
+          'Accept': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+        },
         body: fd
       })
 
@@ -428,7 +435,14 @@ export default function SUB_ARO_NTA() {
   const handleDelete = async (id) => {
     try {
       const endpoint = activeTab === 'SUB-ARO' ? 'files/sub-aro' : 'files/nta'
-      const res = await fetch(`${API_BASE}/${endpoint}/${id}`, { method: 'DELETE', headers: { 'Accept': 'application/json' } })
+      const token = localStorage.getItem('auth_token')
+      const res = await fetch(`${API_BASE}/${endpoint}/${id}`, {
+        method: 'DELETE',
+        headers: {
+          'Accept': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+        },
+      })
       if (!res.ok) throw new Error()
       message.success('Deleted')
       setUploadedFiles(prev => prev.filter(f => f.id !== id))

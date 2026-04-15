@@ -1,7 +1,7 @@
 import { useState, useRef, useMemo, useEffect, useCallback, memo } from 'react'
 import { Typography, message, Button, Space, Input, Select, DatePicker, Tag, Pagination, Popover, Progress, Modal, Divider } from 'antd'
 import { ArrowLeftOutlined, UploadOutlined, SendOutlined, CloseOutlined, InboxOutlined, PlusOutlined, WarningOutlined, ExclamationCircleOutlined, CheckCircleOutlined, LoadingOutlined, DeleteOutlined, StopOutlined, LeftOutlined, RightOutlined } from '@ant-design/icons'
-import * as XLSX from 'xlsx'
+import * as XLSX from 'xlsx-js-style'
 import { useNavigate } from 'react-router-dom'
 import dayjs from 'dayjs'
 
