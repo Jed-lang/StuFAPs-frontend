@@ -129,6 +129,9 @@ const tableStyles = `
   .disb-row-editing > td {
     background: #e6f4ff !important;
   }
+  .disb-row-odd > td {
+    background: #fafbfc;
+  }
 `
 
 export default function DataQuality({ readOnly = false, canEdit = false }) {
@@ -1502,13 +1505,58 @@ export default function DataQuality({ readOnly = false, canEdit = false }) {
                       expandedRowRender: (record) => {
                         if (!expandedDisbKeys.includes(record.student_seq)) return null
                         const disbursements = record.disbursements || []
+
+                        // Status-based visual config
+                        const _rstatus = (record.scholarship_status || '').toLowerCase()
+                        const sc = (() => {
+                          if (_rstatus === 'active')     return { border: '#22c55e', headerBg: '#f0fdf4', headerText: '#15803d' }
+                          if (_rstatus === 'graduated')  return { border: '#6366f1', headerBg: '#eef2ff', headerText: '#3730a3' }
+                          if (_rstatus === 'terminated') return { border: '#ef4444', headerBg: '#fef2f2', headerText: '#991b1b' }
+                          return { border: '#f59e0b', headerBg: '#fffbeb', headerText: '#92400e' }
+                        })()
+                        const fullName = record.surname
+                          ? `${record.surname}, ${record.first_name || ''}`.trim()
+                          : 'N/A'
+
                         if (disbursements.length === 0) {
-                          return <div style={{ padding: '16px', textAlign: 'center' }}><Empty description="No disbursement records" image={Empty.PRESENTED_IMAGE_SIMPLE} /></div>
+                          return (
+                            <div style={{
+                              margin: '4px 8px 6px 20px',
+                              borderLeft: `4px solid ${sc.border}`,
+                              borderRadius: '0 8px 8px 0',
+                              overflow: 'hidden',
+                              boxShadow: '0 2px 8px rgba(0,0,0,0.07)',
+                              background: '#fff',
+                            }}>
+                              <div style={{
+                                background: sc.headerBg,
+                                padding: '8px 16px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 10,
+                                borderBottom: `1px solid ${sc.border}30`,
+                              }}>
+                                <span style={{ fontWeight: 700, fontSize: 13, color: sc.headerText }}>
+                                  Disbursements for {fullName}
+                                </span>
+                                <Tag style={{ fontSize: 11, margin: 0, borderColor: sc.border, color: sc.headerText, background: 'rgba(255,255,255,0.7)', lineHeight: '18px', padding: '0 6px' }}>0</Tag>
+                              </div>
+                              <div style={{ padding: '24px 16px', textAlign: 'center' }}>
+                                <Empty description="No disbursement records" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+                              </div>
+                            </div>
+                          )
                         }
 
                         const missingFields = record.missing_fields || []
+                        const totalAmount = disbursements.reduce((sum, d) => sum + (Number(d.amount) || 0), 0)
 
-                        // Render cell - editable input if editing, otherwise plain value with missing highlight
+                        const fmtCurrency = (val) => {
+                          if (!val && val !== 0) return '—'
+                          return `₱${Number(val).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                        }
+
+                        // Render cell — editable input if editing, otherwise plain value with missing highlight
                         const renderDisbField = (field, r) => {
                           const isEditing = editingDisbRow === r.id
                           const editable = canEditDisbursement(record, r) && STUFAPS_EDITABLE_FIELDS.includes(field)
@@ -1525,6 +1573,19 @@ export default function DataQuality({ readOnly = false, canEdit = false }) {
                                 </Select>
                               )
                             }
+                            if (field === 'curriculum_year_level') {
+                              return (
+                                <Select size="small" style={{ width: '100%', fontSize: 12 }} value={val || undefined}
+                                  onChange={(v) => setEditingDisbValues(prev => ({ ...prev, [field]: v || '' }))} placeholder="Select" allowClear>
+                                  <Option value="I">I</Option>
+                                  <Option value="II">II</Option>
+                                  <Option value="III">III</Option>
+                                  <Option value="IV">IV</Option>
+                                  <Option value="V">V</Option>
+                                  <Option value="VI">VI</Option>
+                                </Select>
+                              )
+                            }
                             if (field === 'amount') {
                               return (
                                 <InputNumber size="small" style={{ width: '100%', fontSize: 12 }} value={val || null} min={0}
@@ -1537,7 +1598,13 @@ export default function DataQuality({ readOnly = false, canEdit = false }) {
                             if (field === 'mode_of_payment') {
                               return (
                                 <Select size="small" style={{ width: '100%', fontSize: 12 }} value={val || undefined}
-                                  onChange={(v) => setEditingDisbValues(prev => ({ ...prev, [field]: v || '' }))} placeholder="Select" allowClear>
+                                  onChange={(v) => setEditingDisbValues(prev => {
+                                    const next = { ...prev, [field]: v || '' }
+                                    if ((v || '').toUpperCase() === 'ATM') {
+                                      next.account_check_no = prev.atm_account_no || r.atm_account_no || ''
+                                    }
+                                    return next
+                                  })} placeholder="Select" allowClear>
                                   <Option value="ATM">ATM</Option>
                                   <Option value="Cheque">Cheque</Option>
                                   <Option value="Through the HEI">Through the HEI</Option>
@@ -1546,46 +1613,87 @@ export default function DataQuality({ readOnly = false, canEdit = false }) {
                             }
                             return (
                               <Input size="small" style={{ fontSize: 12 }} value={val}
-                                onChange={(e) => setEditingDisbValues(prev => ({ ...prev, [field]: e.target.value }))}
+                                onChange={(e) => setEditingDisbValues(prev => {
+                                  const next = { ...prev, [field]: e.target.value }
+                                  if (field === 'atm_account_no' && (prev.mode_of_payment || r.mode_of_payment || '').toUpperCase() === 'ATM') {
+                                    next.account_check_no = e.target.value
+                                  }
+                                  return next
+                                })}
                                 onPressEnter={() => handleSaveDisbRow(record, r)}
                                 onKeyDown={(e) => { if (e.key === 'Escape') setEditingDisbRow(null) }} />
                             )
                           }
 
-                          const style = { fontSize: 12, ...(isMissing ? { color: '#ff4d4f', fontWeight: 600 } : {}) }
                           if (isMissing) {
                             return <Tag color="red" style={{ fontSize: 11, margin: 0, borderStyle: 'dashed' }}><WarningOutlined style={{ marginRight: 2 }} />Missing</Tag>
                           }
-                          return <span style={style}>{val || '—'}</span>
-                        }
-
-                        const fmtCurrency = (val) => {
-                          if (!val && val !== 0) return null
-                          return `₱${Number(val).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                          return <span style={{ fontSize: 12 }}>{val || '—'}</span>
                         }
 
                         const disbCols = [
-                          { title: 'AY', dataIndex: 'academic_year', width: 100, fixed: 'left', render: (v, r) => renderDisbField('academic_year', r) },
-                          { title: 'Sem', dataIndex: 'semester', width: 80, fixed: 'left', render: (v, r) => renderDisbField('semester', r) },
                           {
-                            title: 'Amount', dataIndex: 'amount', width: 110, align: 'right',
+                            title: 'Academic Year', dataIndex: 'academic_year', width: 110, fixed: 'left',
+                            render: (v, r) => <span style={{ display: 'inline-flex', alignItems: 'center' }}>{renderDisbField('academic_year', r)}</span>,
+                          },
+                          {
+                            title: 'Semester', dataIndex: 'semester', width: 90, fixed: 'left',
+                            render: (v, r) => renderDisbField('semester', r),
+                          },
+                          {
+                            title: 'Year Level', dataIndex: 'curriculum_year_level', width: 90, align: 'center',
+                            render: (v, r) => renderDisbField('curriculum_year_level', r),
+                          },
+                          {
+                            title: 'Amount', dataIndex: 'amount', width: 120, align: 'right',
                             render: (v, r) => {
                               if (editingDisbRow === r.id && canEditDisbursement(record, r)) return renderDisbField('amount', r)
                               const isMissing = isDisbFieldMissing('amount', v)
                               if (isMissing) return <Tag color="red" style={{ fontSize: 11, margin: 0, borderStyle: 'dashed' }}><WarningOutlined style={{ marginRight: 2 }} />Missing</Tag>
-                              return <span style={{ fontSize: 12, fontWeight: 600, color: '#16a34a' }}>{fmtCurrency(v)}</span>
+                              return <span style={{ fontSize: 12, fontWeight: 600, color: v ? '#16a34a' : '#bfbfbf' }}>{fmtCurrency(v)}</span>
                             },
                           },
-                          { title: 'SUB-ARO', dataIndex: 'sub_aro', width: 140, ellipsis: true, render: (v, r) => renderDisbField('sub_aro', r) },
-                          { title: 'NTA', dataIndex: 'nta', width: 140, ellipsis: true, render: (v, r) => renderDisbField('nta', r) },
-                          { title: 'Fund Source', dataIndex: 'fund_source', width: 120, ellipsis: true, render: (v, r) => renderDisbField('fund_source', r) },
-                          { title: 'Voucher Tracking', dataIndex: 'voucher_tracking_no', width: 150, ellipsis: true, render: (v, r) => renderDisbField('voucher_tracking_no', r) },
-                          { title: 'Mode of Payment', dataIndex: 'mode_of_payment', width: 140, ellipsis: true, render: (v, r) => renderDisbField('mode_of_payment', r) },
-                          { title: 'ATM Account', dataIndex: 'atm_account_no', width: 140, ellipsis: true, render: (v, r) => renderDisbField('atm_account_no', r) },
-                          { title: 'Date Process', dataIndex: 'date_process', width: 110, render: (v, r) => renderDisbField('date_process', r) },
-                          { title: 'Remarks', dataIndex: 'remarks', width: 180, ellipsis: true, render: (v, r) => renderDisbField('remarks', r) },
+                          { title: 'SUB-ARO', dataIndex: 'sub_aro', width: 150, ellipsis: true, render: (v, r) => renderDisbField('sub_aro', r) },
+                          { title: 'NTA', dataIndex: 'nta', width: 150, ellipsis: true, render: (v, r) => renderDisbField('nta', r) },
+                          { title: 'Fund Source', dataIndex: 'fund_source', width: 130, ellipsis: true, render: (v, r) => renderDisbField('fund_source', r) },
+                          { title: 'Voucher Tracking No.', dataIndex: 'voucher_tracking_no', width: 160, ellipsis: true, render: (v, r) => renderDisbField('voucher_tracking_no', r) },
+                          { title: 'Mode of Payment', dataIndex: 'mode_of_payment', width: 145, ellipsis: true, render: (v, r) => renderDisbField('mode_of_payment', r) },
+                          { title: 'ATM Account No.', dataIndex: 'atm_account_no', width: 145, ellipsis: true, render: (v, r) => renderDisbField('atm_account_no', r) },
+                          { title: 'Date Process', dataIndex: 'date_process', width: 115, render: (v, r) => renderDisbField('date_process', r) },
                           {
-                            title: '', key: 'actions', width: 110, fixed: 'right', align: 'center',
+                            title: 'Voucher No.', dataIndex: 'voucher_no', width: 130, ellipsis: true,
+                            render: v => <span style={{ fontSize: 12, color: '#8c8c8c' }}>{v || '—'}</span>,
+                          },
+                          {
+                            title: 'Voucher Date', dataIndex: 'voucher_date', width: 115,
+                            render: v => <span style={{ fontSize: 12, color: '#8c8c8c' }}>{v || '—'}</span>,
+                          },
+                          {
+                            title: 'Account/Check No.', dataIndex: 'account_check_no', width: 150, ellipsis: true,
+                            render: (v, r) => {
+                              const isAtm = (r.mode_of_payment || '').toUpperCase() === 'ATM'
+                              const display = isAtm ? (r.atm_account_no || '—') : (v || '—')
+                              return <span style={{ fontSize: 12, color: '#8c8c8c' }}>{display}</span>
+                            },
+                          },
+                          {
+                            title: 'LDDAP No.', dataIndex: 'lddap_no', width: 130, ellipsis: true,
+                            render: v => <span style={{ fontSize: 12, color: '#8c8c8c' }}>{v || '—'}</span>,
+                          },
+                          {
+                            title: 'Disbursement Date', dataIndex: 'disbursement_date', width: 145,
+                            render: v => <span style={{ fontSize: 12, color: '#8c8c8c' }}>{v || '—'}</span>,
+                          },
+                          { title: 'Remarks', dataIndex: 'remarks', width: 200, ellipsis: true, render: (v, r) => renderDisbField('remarks', r) },
+                          {
+                            title: 'Payment Status', key: 'paymentStatus', width: 130, align: 'center',
+                            render: (_, r) => {
+                              const paid = r.lddap_no && r.lddap_no.trim()
+                              return <Tag color={paid ? 'green' : 'orange'} style={{ fontSize: 11, margin: 0 }}>{paid ? 'Paid' : 'Unpaid'}</Tag>
+                            },
+                          },
+                          {
+                            title: '', key: 'actions', width: 120, fixed: 'right', align: 'center',
                             render: (_, r) => {
                               if (!canEditDisbursement(record, r)) return null
                               if (editingDisbRow === r.id) {
@@ -1609,30 +1717,59 @@ export default function DataQuality({ readOnly = false, canEdit = false }) {
                         ]
 
                         return (
-                          <div style={{ padding: '8px', background: 'linear-gradient(135deg, #f8fafc 0%, #fff5f5 100%)', borderRadius: 4 }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-                              <div style={{ width: 3, height: 16, background: '#d4380d', borderRadius: 2 }} />
-                              <span style={{ fontWeight: 600, fontSize: 13, color: '#d4380d' }}>Disbursements</span>
-                              <Tag color="red" style={{ fontSize: 11, margin: 0, lineHeight: '18px', padding: '0 6px' }}>{disbursements.length}</Tag>
+                          <div style={{
+                            margin: '4px 8px 6px 20px',
+                            borderLeft: `4px solid ${sc.border}`,
+                            borderRadius: '0 8px 8px 0',
+                            overflow: 'hidden',
+                            boxShadow: '0 2px 10px rgba(0,0,0,0.07)',
+                            background: '#fff',
+                          }}>
+                            {/* Header strip */}
+                            <div style={{
+                              background: sc.headerBg,
+                              padding: '8px 16px',
+                              display: 'flex',
+                              alignItems: 'center',
+                              flexWrap: 'wrap',
+                              gap: 10,
+                              borderBottom: `1px solid ${sc.border}30`,
+                            }}>
+                              <span style={{ fontWeight: 700, fontSize: 13, color: sc.headerText }}>
+                                Disbursements for {fullName}
+                              </span>
+                              <Tag style={{ fontSize: 11, margin: 0, borderColor: sc.border, color: sc.headerText, background: 'rgba(255,255,255,0.7)', lineHeight: '18px', padding: '0 6px' }}>
+                                {disbursements.length}
+                              </Tag>
+                              {totalAmount > 0 && (
+                                <>
+                                  <div style={{ height: 14, width: 1, background: `${sc.border}50` }} />
+                                  <span style={{ fontSize: 12, color: '#16a34a', fontWeight: 600 }}>
+                                    Total: {fmtCurrency(totalAmount)}
+                                  </span>
+                                </>
+                              )}
                               {missingFields.length > 0 && (
-                                <Tag color="orange" style={{ fontSize: 11, margin: 0 }}>
+                                <Tag color="orange" style={{ fontSize: 11, margin: 0, marginLeft: 'auto' }}>
                                   {missingFields.map(f => fieldLabels[f] || f).join(', ')} missing
                                 </Tag>
                               )}
                             </div>
+                            {/* Sub-table */}
                             <Table
+                              className="disbursement-sub-table"
                               dataSource={disbursements}
                               columns={disbCols}
                               rowKey="id"
                               size="small"
                               pagination={false}
-                              scroll={{ x: 1500 }}
+                              scroll={{ x: 2500 }}
                               bordered
-                              style={{ borderRadius: 8, overflow: 'hidden' }}
-                              rowClassName={(r) => {
-                                const classes = []
-                                if (editingDisbRow === r.id) classes.push('disb-row-editing')
-                                return classes.join(' ')
+                              style={{ borderRadius: 0 }}
+                              rowClassName={(r, i) => {
+                                const editing = editingDisbRow === r.id ? 'disb-row-editing' : ''
+                                const stripe = i % 2 !== 0 ? 'disb-row-odd' : ''
+                                return [editing, stripe].filter(Boolean).join(' ')
                               }}
                             />
                           </div>

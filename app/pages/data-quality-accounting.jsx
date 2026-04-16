@@ -9,7 +9,7 @@ import { useRealtime } from '../lib/useRealtime'
 const { Title, Text } = Typography
 
 // ── Debounced Input: only syncs to parent on blur or Enter ──
-const EditableInput = memo(function EditableInput({ value, onChange, placeholder, disabled }) {
+const EditableInput = memo(function EditableInput({ value, onFieldChange, recordId, field, placeholder, disabled }) {
   const [local, setLocal] = useState(value || '')
   const valueRef = useRef(value)
 
@@ -20,7 +20,7 @@ const EditableInput = memo(function EditableInput({ value, onChange, placeholder
   }, [value])
 
   const commit = () => {
-    if (local !== (valueRef.current || '')) onChange(local)
+    if (local !== (valueRef.current || '')) onFieldChange(recordId, field, local)
   }
 
   return (
@@ -38,12 +38,12 @@ const EditableInput = memo(function EditableInput({ value, onChange, placeholder
 })
 
 // ── DatePicker wrapper: commits immediately (no typing lag since it's a picker) ──
-const EditableDatePicker = memo(function EditableDatePicker({ value, onChange, disabled }) {
+const EditableDatePicker = memo(function EditableDatePicker({ value, onFieldChange, recordId, field, disabled }) {
   return (
     <DatePicker
       size="small"
       value={value ? dayjs(value) : null}
-      onChange={(date) => onChange(date ? date.format('YYYY-MM-DD') : null)}
+      onChange={(date) => onFieldChange(recordId, field, date ? date.format('YYYY-MM-DD') : null)}
       style={{ width: '100%', fontSize: 13 }}
       format="MM-DD-YYYY"
       placeholder="Pick date"
@@ -120,6 +120,8 @@ export default function DataQualityAccounting({ readOnly = false }) {
   const searchRef = useRef('')
   const autoFillDateRef = useRef(true)
   autoFillDateRef.current = autoFillDate
+  const paginationRef = useRef(pagination)
+  paginationRef.current = pagination
 
   // Fetch filter options once
   useEffect(() => {
@@ -331,7 +333,7 @@ export default function DataQualityAccounting({ readOnly = false }) {
       width: 60,
       fixed: 'left',
       render: (_, __, index) => {
-        const offset = ((pagination.current || 1) - 1) * (pagination.pageSize || 10)
+        const offset = ((paginationRef.current.current || 1) - 1) * (paginationRef.current.pageSize || 10)
         return <Text style={{ fontSize: 12, color: '#8c8c8c' }}>{offset + index + 1}</Text>
       },
     },
@@ -405,7 +407,9 @@ export default function DataQualityAccounting({ readOnly = false }) {
           <EditableInput
             value={record.voucher_no}
             placeholder={locked ? 'Needs tracking no.' : 'Enter voucher no.'}
-            onChange={(val) => handleFieldChange(record.id, 'voucher_no', val)}
+            onFieldChange={handleFieldChange}
+            recordId={record.id}
+            field="voucher_no"
             disabled={locked}
           />
         )
@@ -421,7 +425,9 @@ export default function DataQualityAccounting({ readOnly = false }) {
         return (
           <EditableDatePicker
             value={record.voucher_date}
-            onChange={(val) => handleFieldChange(record.id, 'voucher_date', val)}
+            onFieldChange={handleFieldChange}
+            recordId={record.id}
+            field="voucher_date"
             disabled={locked}
           />
         )
@@ -442,7 +448,9 @@ export default function DataQualityAccounting({ readOnly = false }) {
           <EditableInput
             value={record.account_check_no}
             placeholder={locked ? 'Needs tracking no.' : 'Enter check no.'}
-            onChange={(val) => handleFieldChange(record.id, 'account_check_no', val)}
+            onFieldChange={handleFieldChange}
+            recordId={record.id}
+            field="account_check_no"
             disabled={locked}
           />
         )
@@ -463,7 +471,7 @@ export default function DataQualityAccounting({ readOnly = false }) {
           : <Tag color="orange" icon={<WarningOutlined />}>Pending</Tag>
       },
     },
-  ], [handleFieldChange, pagination.current, pagination.pageSize, readOnly])
+  ], [handleFieldChange, readOnly])
 
   // Merge edits onto data so the table reflects pending changes (e.g. auto-filled date)
   const mergedData = useMemo(() => {
@@ -475,7 +483,9 @@ export default function DataQualityAccounting({ readOnly = false }) {
     })
   }, [data, editedRows])
 
-  const editCount = Object.keys(editedRows).length
+  const editCount = useMemo(() => Object.keys(editedRows).length, [editedRows])
+  const rowClassName = useCallback((record) => editedRef.current[record.id] ? 'ant-table-row-edited' : '', [])
+  const accountingCheckboxProps = useCallback((record) => ({ disabled: !record.voucher_tracking_no }), [])
 
   return (
     <div style={{ background: '#fafbfc', minHeight: '100vh', margin: -24 }}>
@@ -683,6 +693,7 @@ export default function DataQualityAccounting({ readOnly = false }) {
                 selectedRowKeys,
                 onChange: setSelectedRowKeys,
                 columnWidth: 40,
+                getCheckboxProps: accountingCheckboxProps,
               }}
               pagination={{
                 current: pagination.current,
@@ -704,7 +715,7 @@ export default function DataQualityAccounting({ readOnly = false }) {
               size="small"
               bordered
               style={{ background: '#fff', borderRadius: 8 }}
-              rowClassName={(record) => editedRows[record.id] ? 'ant-table-row-edited' : ''}
+              rowClassName={rowClassName}
               locale={{ emptyText: hasQueried ? <Empty description="No disbursement records found for this selection" /> : undefined }}
             />
           </>
