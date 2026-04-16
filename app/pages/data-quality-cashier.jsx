@@ -9,7 +9,7 @@ import { useRealtime } from '../lib/useRealtime'
 const { Title, Text } = Typography
 
 // ── Debounced text input — syncs on blur / Enter ──
-const EditableInput = memo(function EditableInput({ value, onChange, placeholder, disabled }) {
+const EditableInput = memo(function EditableInput({ value, onFieldChange, recordId, field, placeholder, disabled }) {
   const [local, setLocal] = useState(value || '')
   const valueRef = useRef(value)
 
@@ -19,7 +19,7 @@ const EditableInput = memo(function EditableInput({ value, onChange, placeholder
   }, [value])
 
   const commit = () => {
-    if (local !== (valueRef.current || '')) onChange(local)
+    if (local !== (valueRef.current || '')) onFieldChange(recordId, field, local)
   }
 
   return (
@@ -37,12 +37,12 @@ const EditableInput = memo(function EditableInput({ value, onChange, placeholder
 })
 
 // ── DatePicker wrapper — commits immediately ──
-const EditableDatePicker = memo(function EditableDatePicker({ value, onChange, disabled }) {
+const EditableDatePicker = memo(function EditableDatePicker({ value, onFieldChange, recordId, field, disabled }) {
   return (
     <DatePicker
       size="small"
       value={value ? dayjs(value) : null}
-      onChange={(date) => onChange(date ? date.format('YYYY-MM-DD') : null)}
+      onChange={(date) => onFieldChange(recordId, field, date ? date.format('YYYY-MM-DD') : null)}
       style={{ width: '100%', fontSize: 13 }}
       format="MM-DD-YYYY"
       placeholder="Pick date"
@@ -118,6 +118,8 @@ export default function DataQualityCashier({ readOnly = false }) {
   const searchRef = useRef('')
   const autoFillDateRef = useRef(true)
   autoFillDateRef.current = autoFillDate
+  const paginationRef = useRef(pagination)
+  paginationRef.current = pagination
 
   // Fetch filter options once
   useEffect(() => {
@@ -173,7 +175,7 @@ export default function DataQualityCashier({ readOnly = false }) {
       setHasQueried(false)
       setPagination(prev => ({ ...prev, current: 1, total: 0 }))
     }
-  }, [academicYear, semester, scholarshipProgram, showMissingOnly, voucherNo])
+  }, [academicYear, semester, scholarshipProgram, showMissingOnly])
 
   useRealtime(['Disbursement', 'Student'], (silent) => { if (filtersReady) fetchData(undefined, undefined, silent) })
 
@@ -306,7 +308,7 @@ export default function DataQualityCashier({ readOnly = false }) {
       width: 50,
       fixed: 'left',
       render: (_, __, index) => {
-        const offset = ((pagination.current || 1) - 1) * (pagination.pageSize || 10)
+        const offset = ((paginationRef.current.current || 1) - 1) * (paginationRef.current.pageSize || 10)
         return <Text style={{ fontSize: 12, color: '#8c8c8c' }}>{offset + index + 1}</Text>
       },
     },
@@ -360,7 +362,9 @@ export default function DataQualityCashier({ readOnly = false }) {
           <EditableInput
             value={record.lddap_no}
             placeholder={locked ? 'Needs voucher & acct' : 'Enter LDDAP no.'}
-            onChange={(val) => handleFieldChange(record.id, 'lddap_no', val)}
+            onFieldChange={handleFieldChange}
+            recordId={record.id}
+            field="lddap_no"
             disabled={locked}
           />
         )
@@ -376,7 +380,9 @@ export default function DataQualityCashier({ readOnly = false }) {
         return (
           <EditableDatePicker
             value={record.disbursement_date}
-            onChange={(val) => handleFieldChange(record.id, 'disbursement_date', val)}
+            onFieldChange={handleFieldChange}
+            recordId={record.id}
+            field="disbursement_date"
             disabled={locked}
           />
         )
@@ -397,7 +403,7 @@ export default function DataQualityCashier({ readOnly = false }) {
           : <Tag color="orange" icon={<WarningOutlined />}>Pending</Tag>
       },
     },
-  ], [handleFieldChange, pagination.current, pagination.pageSize, readOnly])
+  ], [handleFieldChange, readOnly])
 
   // Merge edits onto data so table reflects pending changes
   const mergedData = useMemo(() => {
@@ -409,7 +415,9 @@ export default function DataQualityCashier({ readOnly = false }) {
     })
   }, [data, editedRows])
 
-  const editCount = Object.keys(editedRows).length
+  const editCount = useMemo(() => Object.keys(editedRows).length, [editedRows])
+  const rowClassName = useCallback((record) => editedRef.current[record.id] ? 'ant-table-row-edited' : '', [])
+  const cashierCheckboxProps = useCallback((record) => ({ disabled: !record.voucher_no || !record.account_check_no }), [])
 
   return (
     <div style={{ background: '#fafbfc', minHeight: '100vh', margin: -24 }}>
@@ -618,6 +626,7 @@ export default function DataQualityCashier({ readOnly = false }) {
               selectedRowKeys,
               onChange: setSelectedRowKeys,
               columnWidth: 40,
+              getCheckboxProps: cashierCheckboxProps,
             }}
             pagination={{
               current: pagination.current,
@@ -639,7 +648,7 @@ export default function DataQualityCashier({ readOnly = false }) {
             size="small"
             bordered
             style={{ background: '#fff', borderRadius: 8 }}
-            rowClassName={(record) => editedRows[record.id] ? 'ant-table-row-edited' : ''}
+            rowClassName={rowClassName}
             locale={{ emptyText: hasQueried ? <Empty description="No disbursement records found for this selection" /> : undefined }}
           />
         )}

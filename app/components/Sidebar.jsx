@@ -178,13 +178,42 @@ const SIDEBAR_CSS = `
 
 export default function Sidebar() {
   const location = useLocation()
-  const { user, getAccess } = useAuth()
+  const { getAccess, permissions } = useAuth()
+  const role = permissions?.role
+  const isAccountingOrCashier = role === 'accounting' || role === 'cashier'
   const [openKeys, setOpenKeys] = useState(() => {
     return location.pathname.startsWith('/data-quality') ? ['sub-data-quality'] : []
   })
 
   // Memoize menu items — only rebuilds when permissions change
   const menuItems = useMemo(() => {
+    // Accounting/Cashier roles get a simplified sidebar
+    if (isAccountingOrCashier) {
+      const items = []
+      if (role === 'accounting' && getAccess('data-quality-accounting') !== 'none') {
+        items.push({
+          key: '/data-quality/accounting',
+          icon: <DatabaseOutlined />,
+          label: <NavLink to="/data-quality/accounting">Accounting</NavLink>,
+        })
+      }
+      if (role === 'cashier' && getAccess('data-quality-cashier') !== 'none') {
+        items.push({
+          key: '/data-quality/cashier',
+          icon: <DatabaseOutlined />,
+          label: <NavLink to="/data-quality/cashier">Cashier</NavLink>,
+        })
+      }
+      if (getAccess('sub-aro-nta') !== 'none') {
+        items.push({
+          key: '/sub_aro_nta',
+          icon: <FileTextOutlined />,
+          label: <NavLink to="/sub_aro_nta">SUB-ARO/NTA</NavLink>,
+        })
+      }
+      return items
+    }
+
     const databaseManagementChildren = []
     if (getAccess('data-quality-stufaps') !== 'none') {
       databaseManagementChildren.push({
@@ -253,7 +282,7 @@ export default function Sidebar() {
         label: <NavLink to="/about_us">About Us</NavLink>,
       }] : []),
     ]
-  }, [getAccess])
+  }, [getAccess, isAccountingOrCashier, role])
 
   // Memoize selected key — only recalculates on route change
   const selectedKey = useMemo(() => {

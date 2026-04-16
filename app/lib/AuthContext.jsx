@@ -134,9 +134,10 @@ export function AuthProvider({ children }) {
       return 'none'
     }
 
-    // Cashier role: only data-quality-cashier + about_us read-only
+    // Cashier role: only data-quality-cashier + sub-aro-nta read-only + about_us read-only
     if (role === 'cashier') {
       if (section === 'data-quality-cashier') return 'full'
+      if (section === 'sub-aro-nta') return 'read-only'
       if (section === 'about_us') return 'read-only'
       return 'none'
     }
