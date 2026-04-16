@@ -1602,6 +1602,7 @@ export default function SUB_ARO_NTA() {
         open={isModalVisible}
         onOk={form.submit}
         onCancel={() => {
+          if (loading) return
           setIsModalVisible(false)
           setEditingFileId(null)
           setSubAroBreakdown([])
@@ -1609,15 +1610,18 @@ export default function SUB_ARO_NTA() {
           setLoadingSubAroFilter(false)
         }}
         confirmLoading={loading}
+        closable={!loading}
+        maskClosable={!loading}
         width={activeTab === 'NTA' ? 1000 : 520}
         okText={editingFileId ? 'Save Changes' : 'Upload Document'}
         cancelText="Cancel"
         okButtonProps={{ style: { borderRadius: 6 } }}
-        cancelButtonProps={{ style: { borderRadius: 6 } }}
+        cancelButtonProps={{ style: { borderRadius: 6 }, disabled: loading }}
         styles={{
           body: { paddingTop: 20 }
         }}
       >
+        <Spin spinning={loading} tip={editingFileId ? 'Updating document...' : 'Uploading document...'} size="large">
         <Form form={form} layout="vertical" onFinish={handleSubmitFile}>
           {/* Document File Upload */}
           <Form.Item label={<span style={{ fontWeight: 600, color: '#1f2937' }}>PDF Document</span>} required={!editingFileId}>
@@ -2061,6 +2065,7 @@ export default function SUB_ARO_NTA() {
             </>
           )}
         </Form>
+        </Spin>
       </Modal>
     </div>
   );
