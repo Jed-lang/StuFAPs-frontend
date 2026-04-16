@@ -140,6 +140,13 @@ export default function SUB_ARO_NTA() {
       return
     }
 
+    // Get all Sub-ARO IDs that are in "SUB-AROs With Balance" (previously assigned)
+    const previouslyAssignedSubAroIds = new Set(
+      exceedingBalances
+        .filter(item => item.yearsuffix === selectedYearSuffix)
+        .map(item => item.sub_aro_id)
+    )
+
     // Filter without setTimeout for instant real-time updates
     let filtered = subAroFiles.filter(f => f.yearsuffix === selectedYearSuffix)
 
@@ -148,18 +155,19 @@ export default function SUB_ARO_NTA() {
       filtered = filtered.filter(f => f.scholarship_program === selectedScholarshipProgram)
     }
 
-    // Show SubAros that either:
-    // 1. Have remaining balance (available for selection), OR
-    // 2. Are already in the current breakdown (for editing)
+    // LEFT SECTION ONLY: Show fresh Sub-AROs (never previously assigned, with remaining balance)
+    // These sections are completely independent - no overlap allowed
     filtered = filtered.filter(f => {
       const hasRemainingBalance = getSubAroRemainingBalance(f) > 0
-      const isInBreakdown = activeTab === 'NTA' && subAroBreakdown.some(item => item.sub_aro_id === f.id)
-      return hasRemainingBalance || isInBreakdown
+      const isPreviouslyAssigned = previouslyAssignedSubAroIds.has(f.id)
+      
+      // Only show if: fresh with balance (NOT previously assigned)
+      return hasRemainingBalance && !isPreviouslyAssigned
     })
 
     setFilteredSubAroForModal(filtered)
     setLoadingSubAroFilter(false)
-  }, [subAroFiles, getSubAroRemainingBalance, activeTab, subAroBreakdown, form])
+  }, [subAroFiles, getSubAroRemainingBalance, activeTab, form, exceedingBalances])
 
   /* ── Handle fiscal year change in modal ── */
   const handleFiscalYearChange = (yearsuffix) => {
@@ -167,6 +175,13 @@ export default function SUB_ARO_NTA() {
       setFilteredSubAroForModal([])
       return
     }
+
+    // Get all Sub-ARO IDs that are in "SUB-AROs With Balance" (previously assigned)
+    const previouslyAssignedSubAroIds = new Set(
+      exceedingBalances
+        .filter(item => item.yearsuffix === yearsuffix)
+        .map(item => item.sub_aro_id)
+    )
 
     // Update instantly without setTimeout for real-time responsiveness
     let filtered = subAroFiles.filter(f => f.yearsuffix === yearsuffix)
@@ -177,13 +192,13 @@ export default function SUB_ARO_NTA() {
       filtered = filtered.filter(f => f.scholarship_program === selectedScholarshipProgram)
     }
 
-    // Show SubAros that either:
-    // 1. Have remaining balance (available for selection), OR
-    // 2. Are already in the current breakdown (for editing)
+    // LEFT SECTION ONLY: Show fresh Sub-AROs (never previously assigned, with remaining balance)
     filtered = filtered.filter(f => {
       const hasRemainingBalance = getSubAroRemainingBalance(f) > 0
-      const isInBreakdown = activeTab === 'NTA' && subAroBreakdown.some(item => item.sub_aro_id === f.id)
-      return hasRemainingBalance || isInBreakdown
+      const isPreviouslyAssigned = previouslyAssignedSubAroIds.has(f.id)
+      
+      // Only show if: fresh with balance (NOT previously assigned)
+      return hasRemainingBalance && !isPreviouslyAssigned
     })
 
     setFilteredSubAroForModal(filtered)
@@ -199,6 +214,13 @@ export default function SUB_ARO_NTA() {
       return
     }
 
+    // Get all Sub-ARO IDs that are in "SUB-AROs With Balance" (previously assigned)
+    const previouslyAssignedSubAroIds = new Set(
+      exceedingBalances
+        .filter(item => item.yearsuffix === selectedYearSuffix)
+        .map(item => item.sub_aro_id)
+    )
+
     // Update instantly without setTimeout for real-time responsiveness
     let filtered = subAroFiles.filter(f => f.yearsuffix === selectedYearSuffix)
 
@@ -206,13 +228,13 @@ export default function SUB_ARO_NTA() {
       filtered = filtered.filter(f => f.scholarship_program === selectedScholarshipProgram)
     }
 
-    // Show SubAros that either:
-    // 1. Have remaining balance (available for selection), OR
-    // 2. Are already in the current breakdown (for editing)
+    // LEFT SECTION ONLY: Show fresh Sub-AROs (never previously assigned, with remaining balance)
     filtered = filtered.filter(f => {
       const hasRemainingBalance = getSubAroRemainingBalance(f) > 0
-      const isInBreakdown = activeTab === 'NTA' && subAroBreakdown.some(item => item.sub_aro_id === f.id)
-      return hasRemainingBalance || isInBreakdown
+      const isPreviouslyAssigned = previouslyAssignedSubAroIds.has(f.id)
+      
+      // Only show if: fresh with balance (NOT previously assigned)
+      return hasRemainingBalance && !isPreviouslyAssigned
     })
 
     setFilteredSubAroForModal(filtered)
@@ -408,19 +430,28 @@ export default function SUB_ARO_NTA() {
         scholarship_program: file.scholarship_program,
       })
 
-      // Manually trigger filter for already-assigned SUB-AROs
+      // Manually trigger filter for fresh Sub-AROs only (left section)
       setTimeout(() => {
         const selectedYearSuffix = file.yearsuffix
         const selectedScholarshipProgram = file.scholarship_program
         if (selectedYearSuffix) {
+          // Get all Sub-ARO IDs that are in "SUB-AROs With Balance" (previously assigned)
+          const previouslyAssignedSubAroIds = new Set(
+            exceedingBalances
+              .filter(item => item.yearsuffix === selectedYearSuffix)
+              .map(item => item.sub_aro_id)
+          )
+
           let filtered = subAroFiles.filter(f => f.yearsuffix === selectedYearSuffix)
           if (selectedScholarshipProgram) {
             filtered = filtered.filter(f => f.scholarship_program === selectedScholarshipProgram)
           }
           filtered = filtered.filter(f => {
             const hasRemainingBalance = getSubAroRemainingBalance(f) > 0
-            const isInBreakdown = breakdown.some(item => item.sub_aro_id === f.id)
-            return hasRemainingBalance || isInBreakdown
+            const isPreviouslyAssigned = previouslyAssignedSubAroIds.has(f.id)
+            
+            // Only show if: fresh with balance (NOT previously assigned)
+            return hasRemainingBalance && !isPreviouslyAssigned
           })
           setFilteredSubAroForModal(filtered)
         }
@@ -896,11 +927,39 @@ export default function SUB_ARO_NTA() {
                             {/* For SUB-ARO: Financial Summary */}
                             {f.filetype === 'SUB-ARO' ? (
                               <>
-                                {/* Program Banner */}
+                                {/* Program Banner with Obligation Status */}
                                 {f.scholarship_program && (
-                                  <div style={{ padding: '12px 16px', background: '#f0f9ff', borderRadius: 6, border: '1px solid #bfdbfe', marginBottom: 8 }}>
-                                    <Text style={{ fontSize: 11, color: '#64748b', display: 'block', marginBottom: 2, fontWeight: 600, textTransform: 'uppercase' }}>Scholarship Program</Text>
-                                    <Text strong style={{ fontSize: 14, color: '#1e40af' }}>{f.scholarship_program}</Text>
+                                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 8 }}>
+                                    <div style={{ padding: '12px 16px', background: '#f0f9ff', borderRadius: 6, border: '1px solid #bfdbfe' }}>
+                                      <Text style={{ fontSize: 11, color: '#64748b', display: 'block', marginBottom: 2, fontWeight: 600, textTransform: 'uppercase' }}>Scholarship Program</Text>
+                                      <Text strong style={{ fontSize: 14, color: '#1e40af' }}>{f.scholarship_program}</Text>
+                                    </div>
+                                    <div style={{ padding: '12px 16px', background: (() => {
+                                      const obligationPct = parseInt(f.number_of_grantees || 0) > 0
+                                        ? ((parseInt(f.granted_count || 0) / parseInt(f.number_of_grantees || 0)) * 100).toFixed(1)
+                                        : 0;
+                                      return obligationPct == 100 ? '#f0fdf4' : '#fef3c7';
+                                    })(), borderRadius: 6, border: (() => {
+                                      const obligationPct = parseInt(f.number_of_grantees || 0) > 0
+                                        ? ((parseInt(f.granted_count || 0) / parseInt(f.number_of_grantees || 0)) * 100).toFixed(1)
+                                        : 0;
+                                      return obligationPct == 100 ? '1px solid #bbf7d0' : '1px solid #fcd34d';
+                                    })() }}>
+                                      <Text style={{ fontSize: 11, color: '#64748b', display: 'block', marginBottom: 2, fontWeight: 600, textTransform: 'uppercase' }}>Obligation Status</Text>
+                                      <Text strong style={{ fontSize: 14, color: (() => {
+                                        const obligationPct = parseInt(f.number_of_grantees || 0) > 0
+                                          ? ((parseInt(f.granted_count || 0) / parseInt(f.number_of_grantees || 0)) * 100).toFixed(1)
+                                          : 0;
+                                        return obligationPct == 100 ? '#14532d' : '#92400e';
+                                      })() }}>
+                                        {(() => {
+                                          const obligationPct = parseInt(f.number_of_grantees || 0) > 0
+                                            ? ((parseInt(f.granted_count || 0) / parseInt(f.number_of_grantees || 0)) * 100).toFixed(1)
+                                            : 0;
+                                          return obligationPct == 100 ? 'Fully Obligated' : 'Ongoing';
+                                        })()}
+                                      </Text>
+                                    </div>
                                   </div>
                                 )}
 
@@ -940,17 +999,25 @@ export default function SUB_ARO_NTA() {
                                 </div>
 
                                 {/* Beneficiary Stats */}
-                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12, marginBottom: 16 }}>
+                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 12, marginBottom: 16 }}>
                                   <div style={{ padding: '12px', background: '#fafafa', borderRadius: 6, border: '1px solid #e5e7eb', textAlign: 'center' }}>
-                                    <Text type="secondary" style={{ fontSize: 10, display: 'block', marginBottom: 8, fontWeight: 600, color: '#6b7280', textTransform: 'uppercase' }}>Total Grantees</Text>
+                                    <Text type="secondary" style={{ fontSize: 10, display: 'block', marginBottom: 8, fontWeight: 600, color: '#6b7280', textTransform: 'uppercase' }}>Total Grantees to obligate</Text>
                                     <Text strong style={{ fontSize: 20, color: '#7c3aed' }}>{f.number_of_grantees || 0}</Text>
                                   </div>
                                   <div style={{ padding: '12px', background: '#fafafa', borderRadius: 6, border: '1px solid #e5e7eb', textAlign: 'center' }}>
-                                    <Text type="secondary" style={{ fontSize: 10, display: 'block', marginBottom: 8, fontWeight: 600, color: '#6b7280', textTransform: 'uppercase' }}>Granted</Text>
+                                    <Text type="secondary" style={{ fontSize: 10, display: 'block', marginBottom: 8, fontWeight: 600, color: '#6b7280', textTransform: 'uppercase' }}>Obligated</Text>
                                     <Text strong style={{ fontSize: 20, color: '#059669' }}>{f.granted_count || 0}</Text>
                                   </div>
                                   <div style={{ padding: '12px', background: '#fafafa', borderRadius: 6, border: '1px solid #e5e7eb', textAlign: 'center' }}>
-                                    <Text type="secondary" style={{ fontSize: 10, display: 'block', marginBottom: 8, fontWeight: 600, color: '#6b7280', textTransform: 'uppercase' }}>Disbursement %</Text>
+                                    <Text type="secondary" style={{ fontSize: 10, display: 'block', marginBottom: 8, fontWeight: 600, color: '#6b7280', textTransform: 'uppercase' }}>Obligation Process %</Text>
+                                    <Text strong style={{ fontSize: 20, color: '#7c3aed' }}>
+                                      {parseInt(f.number_of_grantees || 0) > 0
+                                        ? ((parseInt(f.granted_count || 0) / parseInt(f.number_of_grantees || 0)) * 100).toFixed(1)
+                                        : '0.0'}%
+                                    </Text>
+                                  </div>
+                                  <div style={{ padding: '12px', background: '#fafafa', borderRadius: 6, border: '1px solid #e5e7eb', textAlign: 'center' }}>
+                                    <Text type="secondary" style={{ fontSize: 10, display: 'block', marginBottom: 8, fontWeight: 600, color: '#6b7280', textTransform: 'uppercase' }}>Sub Allotment Disbursement %</Text>
                                     <Text strong style={{ fontSize: 20, color: '#7c3aed' }}>
                                       {(parseFloat(f.budget || 0) + parseFloat(f.Operational_Cost || 0)) > 0
                                         ? ((parseFloat(f.subAro_amount_obligated || 0) / (parseFloat(f.budget || 0) + parseFloat(f.Operational_Cost || 0))) * 100).toFixed(1)
@@ -1155,12 +1222,14 @@ export default function SUB_ARO_NTA() {
                                               const previousNta = hasPreviousNta ? ntaFiles[currentNtaIndex - 1] : null
                                               const prevFy = previousNta ? fiscalYears.find(y => y.year_suffix === previousNta.yearsuffix) : null
                                               const prevNtaName = previousNta ? `NTA-${prevFy?.fiscal_year || '????'}-${previousNta.number_count}` : null
-                                              const prevTotalActualObligation = previousNta ? previousNta.assignments?.reduce((sum, item) => sum + (parseFloat(item.actual_obligation || 0)), 0) || 0 : 0
-                                              const prevTotalDisbursed = previousNta ? previousNta.assignments?.reduce((sum, item) => sum + (parseFloat(item.disbursed || 0)), 0) || 0 : 0
-                                              const prevRemainingBalance = previousNta ? Math.max(prevTotalActualObligation - prevTotalDisbursed, 0) : 0
-                                              const prevTotalGrantees = previousNta ? previousNta.assignments?.reduce((sum, item) => sum + (parseInt(item.number_of_grantees || 0)), 0) || 0 : 0
-                                              const prevTotalGranted = previousNta ? previousNta.assignments?.reduce((sum, item) => sum + (parseInt(item.granted_count || 0)), 0) || 0 : 0
-                                              const prevUndisbursedCount = previousNta ? Math.max(prevTotalGrantees - prevTotalGranted, 0) : 0
+                                              
+                                              // Find THIS Sub-ARO's assignment in the previous NTA (independent history)
+                                              const prevSubAroAssignment = previousNta?.assignments?.find(a => a.sub_aro_id === item.sub_aro_id)
+                                              const prevSubAroActualObligation = prevSubAroAssignment ? parseFloat(prevSubAroAssignment.actual_obligation || 0) : 0
+                                              const prevSubAroDisbursed = prevSubAroAssignment ? parseFloat(prevSubAroAssignment.disbursed || 0) : 0
+                                              const prevSubAroGrantees = prevSubAroAssignment ? parseInt(prevSubAroAssignment.number_of_grantees || 0) : 0
+                                              const prevSubAroGranted = prevSubAroAssignment ? parseInt(prevSubAroAssignment.granted_count || 0) : 0
+                                              const prevSubAroUndisbursedCount = prevSubAroAssignment ? Math.max(prevSubAroGrantees - prevSubAroGranted, 0) : 0
 
                                               return (
                                                 <div style={{ padding: '8px 12px', background: '#EEF2FF', borderTop: '1px solid #C7D2FE', display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -1191,25 +1260,25 @@ export default function SUB_ARO_NTA() {
                                                       <span style={{ color: '#15803D', fontSize: 9 }}>available for new NTA allocation</span>
                                                     </div>
 
-                                                    {/* Previous NTA Summary Data - included in gateway history */}
-                                                    {hasPreviousNta && (
+                                                    {/* Previous NTA Summary Data - SUB-ARO INDEPENDENT HISTORY (only shown if Sub-ARO has history in previous NTA) */}
+                                                    {hasPreviousNta && prevSubAroAssignment && (
                                                       <>
                                                         <div style={{ fontSize: 10, padding: '8px', background: '#FFFFFF', borderRadius: 4, border: '1px dashed #C7D2FE', marginTop: 4, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                                                           <div>
-                                                            <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 2 }}>Previous NTA Total Obligation</Text>
-                                                            <Text strong style={{ fontSize: 11, color: '#DC2626' }}>₱{prevTotalActualObligation.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
+                                                            <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 2 }}>Previous NTA - This SubAro Obligation</Text>
+                                                            <Text strong style={{ fontSize: 11, color: '#DC2626' }}>₱{prevSubAroActualObligation.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
                                                           </div>
                                                           <div>
                                                             <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 2 }}>Disbursed</Text>
-                                                            <Text strong style={{ fontSize: 11, color: '#10B981' }}>₱{prevTotalDisbursed.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
+                                                            <Text strong style={{ fontSize: 11, color: '#10B981' }}>₱{prevSubAroDisbursed.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
                                                           </div>
                                                           <div>
                                                             <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 2 }}>Grantees / Granted</Text>
-                                                            <Text strong style={{ fontSize: 11, color: '#7C3AED' }}>{prevTotalGranted} / {prevTotalGrantees}</Text>
+                                                            <Text strong style={{ fontSize: 11, color: '#7C3AED' }}>{prevSubAroGranted} / {prevSubAroGrantees}</Text>
                                                           </div>
                                                           <div>
                                                             <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 2 }}>Undisbursed Count</Text>
-                                                            <Text strong style={{ fontSize: 11, color: '#DC2626' }}>{prevUndisbursedCount}</Text>
+                                                            <Text strong style={{ fontSize: 11, color: '#DC2626' }}>{prevSubAroUndisbursedCount}</Text>
                                                           </div>
                                                         </div>
                                                       </>
@@ -1229,6 +1298,35 @@ export default function SUB_ARO_NTA() {
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                                   {/* NTA Breakdown Header */}
                                   <Text strong style={{ fontSize: 12, display: 'block', color: '#1F2937' }}>NTA ALLOCATION SUMMARY</Text>
+                                  
+                                  {/* Scholarship Program Banner + Disbursement Status */}
+                                  <div style={{ display: 'grid', gridTemplateColumns: f.scholarship_program ? '1fr 1fr' : '1fr', gap: 12 }}>
+                                    {f.scholarship_program && (
+                                      <div style={{ padding: '12px 16px', background: '#f0fdf4', borderRadius: 6, border: '1px solid #bbf7d0' }}>
+                                        <Text style={{ fontSize: 11, color: '#64748b', display: 'block', marginBottom: 2, fontWeight: 600, textTransform: 'uppercase' }}>Scholarship Program</Text>
+                                        <Text strong style={{ fontSize: 14, color: '#14532d' }}>{f.scholarship_program}</Text>
+                                      </div>
+                                    )}
+                                    <div style={{ padding: '12px 16px', background: (() => {
+                                      const remainingCash = parseFloat(f.remaining_cash || 0)
+                                      return remainingCash === 0 ? '#f0fdf4' : '#fef3c7';
+                                    })(), borderRadius: 6, border: (() => {
+                                      const remainingCash = parseFloat(f.remaining_cash || 0)
+                                      return remainingCash === 0 ? '1px solid #bbf7d0' : '1px solid #fcd34d';
+                                    })() }}>
+                                      <Text style={{ fontSize: 11, color: '#64748b', display: 'block', marginBottom: 2, fontWeight: 600, textTransform: 'uppercase' }}>Disbursement Status</Text>
+                                      <Text strong style={{ fontSize: 14, color: (() => {
+                                        const remainingCash = parseFloat(f.remaining_cash || 0)
+                                        return remainingCash === 0 ? '#14532d' : '#92400e';
+                                      })() }}>
+                                        {(() => {
+                                          const remainingCash = parseFloat(f.remaining_cash || 0)
+                                          return remainingCash === 0 ? 'Fully Disbursed' : 'Disbursement is ongoing';
+                                        })()}
+                                      </Text>
+                                    </div>
+                                  </div>
+                                  
                                   <Card size="small" style={{ borderRadius: 6, background: '#fff', border: '1px solid #D1D5DB' }} styles={{ body: { padding: '16px' } }}>
                                     {/* NTA Total Budget Header - 4-Column Layout */}
                                     <div style={{ marginBottom: 16, paddingBottom: 16, borderBottom: '1px solid #E5E7EB', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 16 }}>
@@ -1299,7 +1397,7 @@ export default function SUB_ARO_NTA() {
                                     </div>
 
                                     <div style={{ marginTop: 20, marginBottom: 16 }}>
-                                      <Text strong style={{ fontSize: 12, display: 'block', color: '#1F2937', marginBottom: 12 }}>BALANCE REPORT & ANALYTICS</Text>
+                                      <Text strong style={{ fontSize: 12, display: 'block', color: '#1F2937', marginBottom: 6 }}>BALANCE REPORT & ANALYTICS</Text>
                                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16 }}>
 
                                         {/* Bar Chart - Budget Data */}
@@ -1411,62 +1509,72 @@ export default function SUB_ARO_NTA() {
                                       </div>
                                     </div>
 
-                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16, paddingTop: 12, borderTop: '1px solid #E5E7EB', marginTop: 12 }}>
-                                      {/* Column 1: Disbursed & Total Obligation */}
-                                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, borderRight: '1px solid #E5E7EB', paddingRight: 12 }}>
-                                        <div>
-                                          <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 4, fontWeight: 600, color: '#6B7280', textTransform: 'uppercase' }}>Total Disbursed</Text>
-                                          <Text strong style={{ fontSize: 13, color: '#1F2937' }}>
-                                            ₱{parseFloat(f.assignments?.reduce((sum, item) => sum + (parseFloat(item.disbursed || 0)), 0) || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                          </Text>
-                                        </div>
-                                        <div>
-                                          <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 4, fontWeight: 600, color: '#6B7280', textTransform: 'uppercase' }}>Total Sub-ARO Obligation</Text>
-                                          <Text strong style={{ fontSize: 13, color: '#1F2937' }}>
-                                            ₱{parseFloat(f.assignments?.reduce((sum, item) => sum + (parseFloat(item.actual_obligation || 0)), 0) || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                          </Text>
-                                        </div>
-                                      </div>
-
-                                      {/* Column 2: Sub-ARO count & Disbursement */}
-                                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, borderRight: '1px solid #E5E7EB', paddingRight: 12 }}>
-                                        <div>
-                                          <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 4, fontWeight: 600, color: '#6B7280', textTransform: 'uppercase' }}>No. of Selected Sub-ARO</Text>
-                                          <Text strong style={{ fontSize: 13, color: '#1F2937' }}>{f.assignments?.length || 0}</Text>
-                                        </div>
-                                        <div>
-                                          <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 4, fontWeight: 600, color: '#6B7280', textTransform: 'uppercase' }}>Disbursement %</Text>
-                                          <Text strong style={{ fontSize: 13, color: '#1F2937' }}>
-                                            {(() => {
-                                              const totalObl = f.assignments?.reduce((sum, item) => sum + (parseFloat(item.actual_obligation || 0)), 0) || 0
-                                              const totalDisbursed = f.assignments?.reduce((sum, item) => sum + (parseFloat(item.disbursed || 0)), 0) || 0
-                                              return totalObl > 0 ? ((totalDisbursed / totalObl) * 100).toFixed(2) : '0.00'
-                                            })()}%
-                                          </Text>
-                                        </div>
-                                      </div>
-
-                                      {/* Column 3: Grantees & Granted */}
-                                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                                        <div>
-                                          <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 4, fontWeight: 600, color: '#6B7280', textTransform: 'uppercase' }}>Total Grantees</Text>
-                                          <Text strong style={{ fontSize: 13, color: '#1F2937' }}>
-                                            {f.assignments?.reduce((sum, item) => sum + (parseInt(item.number_of_grantees || 0)), 0) || 0}
-                                          </Text>
-                                        </div>
-                                        <div>
-                                          <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 4, fontWeight: 600, color: '#6B7280', textTransform: 'uppercase' }}>Granted Count</Text>
-                                          <Text strong style={{ fontSize: 13, color: '#1F2937' }}>
-                                            {(() => {
-                                              const totalGrantees = f.assignments?.reduce((sum, item) => sum + (parseInt(item.number_of_grantees || 0)), 0) || 0;
-                                              const totalGranted = f.assignments?.reduce((sum, item) => sum + (parseInt(item.granted_count || 0)), 0) || 0;
-                                              const grantedPct = totalGrantees > 0 ? ((totalGranted / totalGrantees) * 100).toFixed(2) : '0.00';
-                                              return `${totalGranted} (${grantedPct}%)`;
-                                            })()}
-                                          </Text>
-                                        </div>
-                                      </div>
+                                    {/* Overall SUB-ARO and NTA Relation Summary */}
+                                    <div style={{ marginTop: 20, marginBottom: 16, paddingTop: 20, borderTop: '1px solid #E5E7EB' }}>
+                                      <Text strong style={{ fontSize: 12, display: 'block', color: '#1F2937', marginBottom: 6 }}>OVERALL SUB-ARO ALLOCATION</Text>
+                                      <Text style={{ fontSize: 12, display: 'block', color: '#6B7280', marginBottom: 12 }}>
+                                        Sub-Allotment Release Order (SUB-ARO) utilization and its allocation through Notice of Transfer Allocation (NTA)
+                                      </Text>
                                     </div>
+
+                                    <Card size="small" style={{ borderRadius: 6, background: '#fff', border: '1px solid #D1D5DB' }} styles={{ body: { padding: '16px' } }}>
+                                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16 }}>
+                                        {/* Column 1: Disbursed & Total Obligation */}
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, borderRight: '1px solid #E5E7EB', paddingRight: 12 }}>
+                                          <div>
+                                            <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 4, fontWeight: 600, color: '#6B7280', textTransform: 'uppercase' }}>Total Disbursed</Text>
+                                            <Text strong style={{ fontSize: 13, color: '#1F2937' }}>
+                                              ₱{parseFloat(f.assignments?.reduce((sum, item) => sum + (parseFloat(item.disbursed || 0)), 0) || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                            </Text>
+                                          </div>
+                                          <div>
+                                            <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 4, fontWeight: 600, color: '#6B7280', textTransform: 'uppercase' }}>Total Sub-ARO Obligation</Text>
+                                            <Text strong style={{ fontSize: 13, color: '#1F2937' }}>
+                                              ₱{parseFloat(f.assignments?.reduce((sum, item) => sum + (parseFloat(item.actual_obligation || 0)), 0) || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                            </Text>
+                                          </div>
+                                        </div>
+
+                                        {/* Column 2: Sub-ARO count & Disbursement */}
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, borderRight: '1px solid #E5E7EB', paddingRight: 12 }}>
+                                          <div>
+                                            <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 4, fontWeight: 600, color: '#6B7280', textTransform: 'uppercase' }}>No. of Selected Sub-ARO</Text>
+                                            <Text strong style={{ fontSize: 13, color: '#1F2937' }}>{f.assignments?.length || 0}</Text>
+                                          </div>
+                                          <div>
+                                            <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 4, fontWeight: 600, color: '#6B7280', textTransform: 'uppercase' }}>Disbursement %</Text>
+                                            <Text strong style={{ fontSize: 13, color: '#1F2937' }}>
+                                              {(() => {
+                                                const totalObl = f.assignments?.reduce((sum, item) => sum + (parseFloat(item.actual_obligation || 0)), 0) || 0
+                                                const totalDisbursed = f.assignments?.reduce((sum, item) => sum + (parseFloat(item.disbursed || 0)), 0) || 0
+                                                return totalObl > 0 ? ((totalDisbursed / totalObl) * 100).toFixed(2) : '0.00'
+                                              })()}%
+                                            </Text>
+                                          </div>
+                                        </div>
+
+                                        {/* Column 3: Grantees & Granted */}
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                          <div>
+                                            <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 4, fontWeight: 600, color: '#6B7280', textTransform: 'uppercase' }}>Total Grantees</Text>
+                                            <Text strong style={{ fontSize: 13, color: '#1F2937' }}>
+                                              {f.assignments?.reduce((sum, item) => sum + (parseInt(item.number_of_grantees || 0)), 0) || 0}
+                                            </Text>
+                                          </div>
+                                          <div>
+                                            <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 4, fontWeight: 600, color: '#6B7280', textTransform: 'uppercase' }}>Granted Count</Text>
+                                            <Text strong style={{ fontSize: 13, color: '#1F2937' }}>
+                                              {(() => {
+                                                const totalGrantees = f.assignments?.reduce((sum, item) => sum + (parseInt(item.number_of_grantees || 0)), 0) || 0;
+                                                const totalGranted = f.assignments?.reduce((sum, item) => sum + (parseInt(item.granted_count || 0)), 0) || 0;
+                                                const grantedPct = totalGrantees > 0 ? ((totalGranted / totalGrantees) * 100).toFixed(2) : '0.00';
+                                                return `${totalGranted} (${grantedPct}%)`;
+                                              })()}
+                                            </Text>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </Card>
                                   </Card>
                                 </div>
                               </>
