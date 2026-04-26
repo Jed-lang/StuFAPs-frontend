@@ -34,6 +34,7 @@ export default function SUB_ARO_NTA() {
   const [uploadedFiles, setUploadedFiles] = useState([])
   const [selectedFY, setSelectedFY] = useState(null)
   const [searchQuery, setSearchQuery] = useState('')
+  const [selectedSubAro, setSelectedSubAro] = useState(null) // For NTA SubAro filter
   const [isModalVisible, setIsModalVisible] = useState(false)
   const [form] = Form.useForm()
   const [fileList, setFileList] = useState([])
@@ -129,6 +130,11 @@ export default function SUB_ARO_NTA() {
   useEffect(() => {
     fetchAll()
   }, [activeTab, fetchAll])
+
+  // Reset SubAro filter when fiscal year changes
+  useEffect(() => {
+    setSelectedSubAro(null)
+  }, [selectedFY])
 
   /* ── Filter SUB-ARO files when fiscal year or scholarship program changes in modal ── */
   useEffect(() => {
@@ -234,7 +240,7 @@ export default function SUB_ARO_NTA() {
       const isPreviouslyAssigned = previouslyAssignedSubAroIds.has(f.id)
       
       // Only show if: fresh with balance (NOT previously assigned)
-      return hasRemainingBalance && !isPreviouslyAssigned
+      return !isPreviouslyAssigned
     })
 
     setFilteredSubAroForModal(filtered)
@@ -244,6 +250,14 @@ export default function SUB_ARO_NTA() {
   const filteredFiles = useMemo(() => {
     let list = uploadedFiles.filter(f => f.filetype === activeTab)
     if (selectedFY) list = list.filter(f => f.yearsuffix === selectedFY)
+    
+    // Filter NTA by SubAro reference if one is selected
+    if (activeTab === 'NTA' && selectedSubAro) {
+      list = list.filter(f => 
+        f.assignments && f.assignments.some(a => a.sub_aro_reference === selectedSubAro)
+      )
+    }
+    
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase()
       list = list.filter(f =>
@@ -258,13 +272,30 @@ export default function SUB_ARO_NTA() {
       if (yearDiff !== 0) return yearDiff
       return new Date(b.created_at) - new Date(a.created_at)
     })
-  }, [uploadedFiles, activeTab, selectedFY, searchQuery])
+  }, [uploadedFiles, activeTab, selectedFY, searchQuery, selectedSubAro])
 
   /* ── File counts per tab ── */
   const fileCounts = useMemo(() => {
     const sub = uploadedFiles.filter(f => f.filetype === 'SUB-ARO' && (!selectedFY || f.yearsuffix === selectedFY)).length
     const nta = uploadedFiles.filter(f => f.filetype === 'NTA' && (!selectedFY || f.yearsuffix === selectedFY)).length
     return { 'SUB-ARO': sub, NTA: nta }
+  }, [uploadedFiles, selectedFY])
+
+  /* ── Get unique SubAro references from NTA files ── */
+  const uniqueSubAroReferences = useMemo(() => {
+    const ntaFiles = uploadedFiles.filter(f => f.filetype === 'NTA')
+    const fyFiltered = selectedFY ? ntaFiles.filter(f => f.yearsuffix === selectedFY) : ntaFiles
+    const refs = new Set()
+    fyFiltered.forEach(f => {
+      if (f.assignments && Array.isArray(f.assignments)) {
+        f.assignments.forEach(a => {
+          if (a.sub_aro_reference) {
+            refs.add(a.sub_aro_reference)
+          }
+        })
+      }
+    })
+    return Array.from(refs).sort()
   }, [uploadedFiles, selectedFY])
 
   /* ── Add fiscal year ── */
@@ -722,7 +753,7 @@ export default function SUB_ARO_NTA() {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
               {/* SUB-ARO Tab */}
               <div 
-                onClick={() => { setActiveTab('SUB-ARO'); setSearchQuery(''); fetchAll() }}
+                onClick={() => { setActiveTab('SUB-ARO'); setSearchQuery(''); setSelectedSubAro(null); fetchAll() }}
                 style={{ 
                   cursor: 'pointer', 
                   background: activeTab === 'SUB-ARO' ? '#f0f4ff' : '#ffffff',
@@ -757,7 +788,7 @@ export default function SUB_ARO_NTA() {
 
               {/* NTA Tab */}
               <div 
-                onClick={() => { setActiveTab('NTA'); setSearchQuery(''); fetchAll() }}
+                onClick={() => { setActiveTab('NTA'); setSearchQuery(''); setSelectedSubAro(null); fetchAll() }}
                 style={{ 
                   cursor: 'pointer', 
                   background: activeTab === 'NTA' ? '#f0fdf4' : '#ffffff',
@@ -816,6 +847,26 @@ export default function SUB_ARO_NTA() {
               <Button size="large" type="dashed" onClick={handleAddFiscalYear} style={{ borderColor: '#d1d5db', color: '#374151' }}>
                 Add New Fiscal Year
               </Button>
+            )}
+
+            {activeTab === 'NTA' && (
+              <div style={{ flex: '0 0 auto' }}>
+                <Text style={{ fontSize: 12, fontWeight: 600, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: 6 }}>Filter by Sub-ARO</Text>
+                <Select
+                  value={selectedSubAro}
+                  onChange={v => setSelectedSubAro(v)}
+                  style={{ width: 250 }}
+                  placeholder="All Sub-AROs"
+                  allowClear
+                  size="large"
+                >
+                  {uniqueSubAroReferences.map(ref => (
+                    <Select.Option key={ref} value={ref}>
+                      CHEDRO IV-{ref}
+                    </Select.Option>
+                  ))}
+                </Select>
+              </div>
             )}
 
             <div style={{ flex: 1, minWidth: 300 }}>
@@ -1000,7 +1051,7 @@ export default function SUB_ARO_NTA() {
 
                                   {/* Actual Disbursement */}
                                   <div style={{ padding: '12px', background: '#fafafa', borderRadius: 6, border: '1px solid #e5e7eb' }}>
-                                    <Text type="secondary" style={{ fontSize: 10, display: 'block', marginBottom: 8, fontWeight: 600, color: '#6b7280', textTransform: 'uppercase' }}>Disbursed</Text>
+                                    <Text type="secondary" style={{ fontSize: 10, display: 'block', marginBottom: 8, fontWeight: 600, color: '#6b7280', textTransform: 'uppercase' }}>Amount Obligated</Text>
                                     <Text strong style={{ fontSize: 16, color: '#16a34a' }}>
                                       ₱{parseFloat(f.subAro_amount_obligated || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                     </Text>
@@ -1014,7 +1065,7 @@ export default function SUB_ARO_NTA() {
                                     <Text strong style={{ fontSize: 20, color: '#7c3aed' }}>{f.number_of_grantees || 0}</Text>
                                   </div>
                                   <div style={{ padding: '12px', background: '#fafafa', borderRadius: 6, border: '1px solid #e5e7eb', textAlign: 'center' }}>
-                                    <Text type="secondary" style={{ fontSize: 10, display: 'block', marginBottom: 8, fontWeight: 600, color: '#6b7280', textTransform: 'uppercase' }}>Obligated</Text>
+                                    <Text type="secondary" style={{ fontSize: 10, display: 'block', marginBottom: 8, fontWeight: 600, color: '#6b7280', textTransform: 'uppercase' }}>Obligated Grantees</Text>
                                     <Text strong style={{ fontSize: 20, color: '#059669' }}>{f.granted_count || 0}</Text>
                                   </div>
                                   <div style={{ padding: '12px', background: '#fafafa', borderRadius: 6, border: '1px solid #e5e7eb', textAlign: 'center' }}>
@@ -1045,7 +1096,7 @@ export default function SUB_ARO_NTA() {
                                       const disbursed = parseFloat(f.subAro_amount_obligated || 0)
                                       const remaining = Math.max(totalObligation - disbursed, 0)
                                       const obligationData = [
-                                        { name: 'Disbursed', value: disbursed },
+                                        { name: 'Amount Obligated', value: disbursed },
                                         { name: 'Remaining', value: remaining },
                                       ]
                                       const OB_COLORS = ['#059669', '#cbd5e1']
@@ -1078,7 +1129,7 @@ export default function SUB_ARO_NTA() {
                                       const granted = parseInt(f.granted_count || 0)
                                       const notGranted = Math.max(total - granted, 0)
                                       const granteeData = [
-                                        { name: 'Granted', value: granted },
+                                        { name: 'Obligated Grantees', value: granted },
                                         { name: 'Pending', value: notGranted },
                                       ]
                                       const GR_COLORS = ['#3b82f6', '#cbd5e1']
@@ -1103,6 +1154,79 @@ export default function SUB_ARO_NTA() {
                                     })()}
                                   </div>
                                 </div>
+
+                                {/* NTA Assignment History */}
+                                {(() => {
+                                  // Find all NTA files that have assignments containing this SubAro
+                                  const ntaAssignments = uploadedFiles
+                                    .filter(file => file.filetype === 'NTA' && file.assignments && file.assignments.length > 0)
+                                    .filter(nta => nta.assignments.some(a => a.sub_aro_id === f.id))
+                                    .sort((a, b) => {
+                                      const dateA = new Date(a.upload_date || a.created_at)
+                                      const dateB = new Date(b.upload_date || b.created_at)
+                                      return dateB - dateA // newest first
+                                    })
+
+                                  return (
+                                    <div style={{ marginTop: 20, paddingTop: 20, borderTop: '2px solid #e5e7eb' }}>
+                                      <Text strong style={{ fontSize: 13, display: 'block', marginBottom: 12, color: '#1f2937' }}>NTA Allocation History</Text>
+                                      {ntaAssignments.length > 0 ? (
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                                          {ntaAssignments.map((nta, idx) => {
+                                            const assignment = nta.assignments.find(a => a.sub_aro_id === f.id)
+                                            const fyRecord = fiscalYears.find(fy => fy.year_suffix === nta.yearsuffix)
+                                            const disbursedAmount = assignment ? parseFloat(assignment.disbursed || 0) : 0
+                                            const grantedCount = assignment ? parseInt(assignment.granted_count || 0) : 0
+                                            const uploadDateFormatted = nta.upload_date ? dayjs(nta.upload_date).format('DD MMMM YYYY') : dayjs(nta.created_at).format('DD MMMM YYYY')
+                                            
+                                            return (
+                                              <div key={idx} style={{ padding: '12px 16px', background: '#f8fafc', borderRadius: 6, border: '1px solid #cbd5e1', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                                                <div style={{ flex: 1 }}>
+                                                  <Text strong style={{ fontSize: 12, display: 'block', color: '#0369a1', marginBottom: 4 }}>
+                                                    NTA-{fyRecord?.fiscal_year || '????'}-{nta.number_count}
+                                                  </Text>
+                                                  <Text type="secondary" style={{ fontSize: 11, display: 'block', color: '#6b7280', marginBottom: 2 }}>
+                                                    {nta.filename}
+                                                  </Text>
+                                                  <Text type="secondary" style={{ fontSize: 10, color: '#9ca3af' }}>
+                                                    Uploaded {uploadDateFormatted}
+                                                  </Text>
+                                                </div>
+                                                {/* Metrics Row */}
+                                                <div style={{ display: 'flex', gap: 24, paddingLeft: 16 }}>
+                                                  {/* Disbursed */}
+                                                  <div style={{ textAlign: 'right' }}>
+                                                    <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 4, fontWeight: 600, color: '#6b7280', textTransform: 'uppercase' }}>Disbursed</Text>
+                                                    <Text strong style={{ fontSize: 13, color: '#16a34a' }}>
+                                                      ₱{disbursedAmount.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                                    </Text>
+                                                  </div>
+                                                  {/* Granted */}
+                                                  <div style={{ textAlign: 'right' }}>
+                                                    <Text type="secondary" style={{ fontSize: 9, display: 'block', marginBottom: 4, fontWeight: 600, color: '#6b7280', textTransform: 'uppercase' }}>Granted</Text>
+                                                    <Text strong style={{ fontSize: 13, color: '#7c3aed' }}>
+                                                      {grantedCount}
+                                                    </Text>
+                                                  </div>
+                                                </div>
+                                              </div>
+                                            )
+                                          })}
+                                        </div>
+                                      ) : (
+                                        <Empty
+                                          description="No Allocations Yet"
+                                          style={{ padding: '20px 0', margin: 0 }}
+                                          image={Empty.PRESENTED_IMAGE_SIMPLE}
+                                        >
+                                          <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 8, color: '#6b7280' }}>
+                                            This Sub-Allotment Release Order has not been assigned to any Notice of Transfer Allocation yet.
+                                          </Text>
+                                        </Empty>
+                                      )}
+                                    </div>
+                                  )
+                                })()}
                               </>
                             ) : (
 
@@ -1851,17 +1975,20 @@ export default function SUB_ARO_NTA() {
                                 const isSelected = subAroBreakdown.some(b => b.sub_aro_id === subAro.id)
                                 const obligation = parseFloat(subAro.budget || 0) + parseFloat(subAro.Operational_Cost || 0)
                                 const remainingForNTAs = getSubAroRemainingForNTAs(subAro.id, editingFileId)
-                                const fullyObligated = isSubAroFullyObligated(subAro.id, editingFileId)
+                                
                                 const totalNtaObligated = getSubAroTotalNtaObligated(subAro.id, editingFileId)
                                 const obligatedPercent = obligation > 0 ? ((totalNtaObligated / obligation) * 100).toFixed(1) : '0.0'
                                 const disbursed = parseFloat(subAro.disbursed || 0)
-                                const fullyDisbursed = obligation > 0 && disbursed >= obligation
+                                
                                 const assignedNtas = getSubAroAssignedNtas(subAro.id, editingFileId)
-                                const isAssignedToOtherNta = assignedNtas.length > 0
+                                
 
+                                const fullyObligated = isSubAroFullyObligated(subAro.id, editingFileId)
+                                const fullyDisbursed = obligation > 0 && disbursed >= obligation
+                                const isAssignedToOtherNta = assignedNtas.length > 0
                                 // Hide fully obligated or fully disbursed Sub-AROs unless already selected
                                 // Also hide Sub-AROs already assigned to other NTAs unless already selected
-                                if (((fullyObligated || fullyDisbursed) || isAssignedToOtherNta) && !isSelected) return null
+                                if (isAssignedToOtherNta && !isSelected) return null
 
                                 const ntaBudget = parseFloat(form.getFieldValue('total_budget')) || 0
                                 const currentAllocated = subAroBreakdown.reduce((sum, item) => sum + (parseFloat(item.budget) || 0), 0)
@@ -1877,7 +2004,7 @@ export default function SUB_ARO_NTA() {
                                   }}>
                                     <Checkbox
                                       checked={isSelected}
-                                      disabled={(fullyObligated || fullyDisbursed) && !isSelected}
+                                      disabled={isAssignedToOtherNta && !isSelected}
                                       onChange={(e) => {
                                         if (e.target.checked) {
                                           // Auto-populate with carryover amount
