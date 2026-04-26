@@ -566,7 +566,10 @@ export default function SUB_ARO_NTA() {
     const subAro = subAroFiles.find(s => s.id === subAroId)
     if (!subAro) return { allocation: null }
 
-    const actualObligation = parseFloat(subAro.budget || 0) + parseFloat(subAro.Operational_Cost || 0)
+    // Use the carryover-aware actual obligation from the assignment (if available)
+    const actualObligation = currentItem?.actual_obligation != null 
+      ? parseFloat(currentItem.actual_obligation) 
+      : (parseFloat(subAro.budget || 0) + parseFloat(subAro.Operational_Cost || 0))
 
     // Get all NTA files sorted by upload date
     const ntaFiles = uploadedFiles
@@ -582,28 +585,34 @@ export default function SUB_ARO_NTA() {
 
     // Get immediately previous NTA (if it exists)
     let allocation = null
+    let remaining = actualObligation  // Default: use current actual obligation if no previous
     if (currentNtaIndex > 0) {
       const previousNta = ntaFiles[currentNtaIndex - 1]
       const subAroAlloc = previousNta.assignments.find(item => item.sub_aro_id === subAroId)
 
       if (subAroAlloc) {
         const fy = fiscalYears.find(y => y.year_suffix === previousNta.yearsuffix)
+        // Get disbursed amount and remaining balance from the previous assignment
+        const prevDisbursed = parseFloat(subAroAlloc.disbursed || 0)
+        const prevRemaining = subAroAlloc.exceedingBalance?.remaining_obligation_balance != null
+          ? parseFloat(subAroAlloc.exceedingBalance.remaining_obligation_balance)
+          : (parseFloat(subAroAlloc.actual_obligation || 0) - prevDisbursed)
+
         allocation = {
           ntaName: `NTA-${fy?.fiscal_year || '????'}-${previousNta.number_count}`,
-          allocated: parseFloat(subAroAlloc.nta_budget_allocated || 0),
+          allocated: prevDisbursed,  // Show the DISBURSED amount from previous, not allocation
           uploadDate: previousNta.upload_date || previousNta.created_at,
         }
+        
+        // Remaining should be the carried-over remaining balance from previous
+        remaining = prevRemaining
       }
     }
-
-    // Calculate total allocated by the previous NTA
-    const totalAllocatedByPrev = allocation ? allocation.allocated : 0
-    const remaining = Math.max(actualObligation - totalAllocatedByPrev, 0)
 
     return {
       allocation,
       actualObligation,
-      totalAllocatedByPrev,
+      totalAllocatedByPrev: allocation ? allocation.allocated : 0,
       remaining,
       hasAllocation: allocation !== null,
       isFirstNta: currentNtaIndex === 0,
