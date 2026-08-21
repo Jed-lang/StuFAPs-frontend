@@ -20,6 +20,9 @@ This repository is for the frontend application of the **HEI Monitoring Subsyste
 ```
     cd monitoring-frontend
     npm install
+
+    navigate env.txt
+    rename to .env
 ```
 
 - Copy the `.env` file by copying the `.env.example` file.
